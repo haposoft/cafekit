@@ -19,6 +19,19 @@ The main workflow skills deserve their own pages because they change how work mo
 
 <SupportSkillCatalog locale="en" />
 
+## Workflows you invoke by name
+
+| Claude Code | Codex CLI | When to use it |
+|---|---|---|
+| `/cf:adv` | `$cf-adv` | Clarify a decision and preview the outcome before implementation. |
+| `/cf:vibe` | `$cf-vibe` | Take an issue or request through the existing skills to a reviewed PR. Merging requires `--ship` or `--both` and a separate confirmation for the release branch. |
+| `/cf:toaa` | `$cf-toaa` | Confirm scope, success checks and permissions upfront for an autonomous run. Keep its brief and report in `plans/toaa/`. Existing Specs packets stay with Develop. |
+
+When Codex shows only skill names, use `/skills` to inspect descriptions or
+name a skill directly. The project install can also list routable skills with
+`node .codex/scripts/generate-skill-catalog.cjs --skills`. The three workflows
+above appear as explicit-only diagnostics.
+
 ## Routing rule
 
 Choose the smallest skill that fits the task. Do not force a full spec workflow for tiny fixes, and do not start coding when the request is still ambiguous.

@@ -16,6 +16,10 @@ Features:
 - Saves to docs/assets/document-extraction.md by default
 """
 
+from __future__ import annotations
+
+from model_config import INLINE_FILE_BYTES, get_default_model, validate_model_task_combination
+
 import argparse
 import os
 import sys
@@ -27,9 +31,7 @@ try:
     from google import genai
     from google.genai import types
 except ImportError:
-    print("Error: google-genai package not installed")
-    print("Install with: pip install google-genai")
-    sys.exit(1)
+    genai = types = None
 
 try:
     from dotenv import load_dotenv
@@ -46,11 +48,6 @@ def find_api_key() -> Optional[str]:
     3. packages/spec/src/claude/skills/.env (shared skills config)
     4. packages/spec/src/claude/.env (Claude global config)
     """
-    # Priority 1: Already in process.env (highest)
-    api_key = os.getenv('GEMINI_API_KEY')
-    if api_key:
-        return api_key
-
     # Load .env files if dotenv available
     if load_dotenv:
         # Determine base paths
@@ -59,31 +56,12 @@ def find_api_key() -> Optional[str]:
         skills_dir = skill_dir.parent   # packages/spec/src/claude/skills
         claude_dir = skills_dir.parent  # .claude
 
-        # Priority 2: Skill-specific .env
-        env_file = skill_dir / '.env'
-        if env_file.exists():
-            load_dotenv(env_file)
-            api_key = os.getenv('GEMINI_API_KEY')
-            if api_key:
-                return api_key
+        for directory in (skill_dir, skills_dir, claude_dir):
+            env_file = directory / '.env'
+            if env_file.exists():
+                load_dotenv(env_file)
 
-        # Priority 3: Shared skills .env
-        env_file = skills_dir / '.env'
-        if env_file.exists():
-            load_dotenv(env_file)
-            api_key = os.getenv('GEMINI_API_KEY')
-            if api_key:
-                return api_key
-
-        # Priority 4: Claude global .env
-        env_file = claude_dir / '.env'
-        if env_file.exists():
-            load_dotenv(env_file)
-            api_key = os.getenv('GEMINI_API_KEY')
-            if api_key:
-                return api_key
-
-    return None
+    return os.getenv('GEMINI_API_KEY')
 
 
 def find_project_root() -> Path:
@@ -158,18 +136,20 @@ def upload_file(client: genai.Client, file_path: str, verbose: bool = False) -> 
 def convert_to_markdown(
     client: genai.Client,
     file_path: str,
-    model: str = 'gemma-4-31b-it',
+    model: Optional[str] = None,
     custom_prompt: Optional[str] = None,
     verbose: bool = False,
     max_retries: int = 3
 ) -> Dict[str, Any]:
     """Convert a document to markdown using Gemini."""
 
+    model = model or get_default_model('extract')
+    validate_model_task_combination(model, 'extract', [file_path])
     for attempt in range(max_retries):
         try:
             file_path_obj = Path(file_path)
             file_size = file_path_obj.stat().st_size
-            use_file_api = file_size > 20 * 1024 * 1024  # >20MB
+            use_file_api = file_size > INLINE_FILE_BYTES
 
             # Default prompt for markdown conversion
             if custom_prompt:
@@ -207,7 +187,10 @@ Output only the markdown content without any preamble or explanation."""
                 contents=content
             )
 
-            markdown_content = response.text if hasattr(response, 'text') else ''
+            markdown_content = getattr(response, 'text', None)
+            if not markdown_content or not markdown_content.strip():
+                return {'file': str(file_path), 'status': 'error', 'markdown': None,
+                        'error': 'Model returned no Markdown'}
 
             return {
                 'file': str(file_path),
@@ -234,12 +217,14 @@ def batch_convert(
     files: List[str],
     output_file: Optional[str] = None,
     auto_name: bool = False,
-    model: str = 'gemma-4-31b-it',
+    model: Optional[str] = None,
     custom_prompt: Optional[str] = None,
     verbose: bool = False
 ) -> List[Dict[str, Any]]:
     """Batch convert multiple files to markdown."""
 
+    if genai is None:
+        sys.exit("Install the Google SDK with: pip install google-genai")
     api_key = find_api_key()
     if not api_key:
         print("Error: GEMINI_API_KEY not found")
@@ -264,6 +249,9 @@ def batch_convert(
             output_file = str(output_dir / 'document-extraction.md')
 
     output_path = Path(output_file)
+    if any(output_path.resolve() == Path(source).resolve() or
+           (output_path.exists() and output_path.samefile(source)) for source in files):
+        sys.exit("Output must be separate from input files")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Process each file
@@ -285,7 +273,13 @@ def batch_convert(
             status = result.get('status', 'unknown')
             print(f"  Status: {status}")
 
-    # Save combined markdown
+    # Preserve a previous extraction if the current batch is incomplete.
+    failures = [result for result in results if result['status'] != 'success']
+    if failures:
+        for result in failures:
+            print(f"{result['file']}: {result['error']}", file=sys.stderr)
+        return results
+
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write("# Document Extraction Results\n\n")
         f.write(f"Converted {len(files)} document(s) to markdown.\n\n")
@@ -294,13 +288,8 @@ def batch_convert(
         for result in results:
             f.write(f"## {Path(result['file']).name}\n\n")
 
-            if result['status'] == 'success' and result.get('markdown'):
-                f.write(result['markdown'])
-                f.write("\n\n")
-            elif result['status'] == 'success':
-                f.write("**Note**: Conversion succeeded but no content was returned.\n\n")
-            else:
-                f.write(f"**Error**: {result.get('error', 'Unknown error')}\n\n")
+            f.write(result['markdown'])
+            f.write("\n\n")
 
             f.write("---\n\n")
 
@@ -340,7 +329,7 @@ Examples:
   %(prog)s --input ./documents/*.pdf --verbose
 
 Supported formats:
-  - PDF documents (up to 1,000 pages)
+  - PDF documents within model and API limits
   - Images (JPEG, PNG, WEBP, HEIC)
   - Office documents (DOCX, XLSX, PPTX)
   - Text formats (TXT, HTML, Markdown, CSV)
@@ -355,8 +344,8 @@ Default output: <project-root>/docs/assets/document-extraction.md
                        help='Output markdown file (default: docs/assets/document-extraction.md)')
     parser.add_argument('--auto-name', '-a', action='store_true',
                        help='Auto-generate meaningful output filename from input (e.g., document.pdf -> document-extraction.md)')
-    parser.add_argument('--model', default='gemma-4-31b-it',
-                       help='Gemini model to use (default: gemma-4-31b-it)')
+    parser.add_argument('--model',
+                       help='Override MULTIMODAL_MODEL, GEMINI_MODEL and the analysis default')
     parser.add_argument('--prompt', '-p',
                        help='Custom prompt for conversion')
     parser.add_argument('--verbose', '-v', action='store_true',
@@ -374,14 +363,17 @@ Default output: <project-root>/docs/assets/document-extraction.md
             # Try glob pattern
             import glob
             matched = glob.glob(file_pattern)
-            files.extend([f for f in matched if Path(f).is_file()])
+            matches = [f for f in matched if Path(f).is_file()]
+            if not matches:
+                parser.error(f'No files matched {file_pattern}')
+            files.extend(matches)
 
     if not files:
         print("Error: No valid input files found")
         sys.exit(1)
 
     # Convert files
-    batch_convert(
+    results = batch_convert(
         files=files,
         output_file=args.output,
         auto_name=args.auto_name,
@@ -389,6 +381,8 @@ Default output: <project-root>/docs/assets/document-extraction.md
         custom_prompt=args.prompt,
         verbose=args.verbose
     )
+    if any(result['status'] != 'success' for result in results):
+        sys.exit(1)
 
 
 if __name__ == '__main__':

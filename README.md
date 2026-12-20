@@ -78,7 +78,7 @@ CafeKit installs a native runtime bundle for each supported coding agent:
 - `cf:research` for proportional, traceable evidence when a technical decision remains uncertain
 - `cf:specs` for structured specification work
 - `cf:develop` for implementation after technical spec readiness and an explicit invocation
-- `cf:debug` and `cf:fix` for evidence-first diagnosis and root-cause repairs — every repair consumes the debug handoff before mutation; Quick/local stays direct; Standard and Incident/deep bound outcome, constraints, non-goals, and acceptance; complex repairs use post-diagnosis research, brainstorm, and staged planning only when the evidence leaves a real decision; all depths retain shared `PASS | PASS_WITH_WARNINGS | FAIL | BLOCKED` verdicts
+- `cf:debug` and `cf:fix` for evidence-first diagnosis and root-cause repairs — each repair validates a current diagnosis or establishes it inline before editing; Quick/local stays direct; Standard and Incident/deep bound outcome, constraints, non-goals, and acceptance; complex repairs use post-diagnosis research, brainstorm, and staged planning only when the evidence leaves a real decision; all depths retain shared `PASS | PASS_WITH_WARNINGS | FAIL | BLOCKED` verdicts
 - optional `cf:docs`, DOCX, PDF, PPTX, XLSX, and multimodal skills when selected during install — `cf:docs` consumes a post-task docs checkpoint (`none | minor | major`, updating only affected existing docs), gates delegation behind the Delegation Gate, and keeps the `Observed | Inferred | Unknown` evidence taxonomy
 - `cf:test` and `cf:code-review` for verification
 - supporting hooks, agents, rules, and platform-native runtime integration
@@ -105,6 +105,19 @@ Bug/failure: /cf:debug -> /cf:fix only when the user requested a fix
 Product/architecture exploration: /cf:brainstorm -> chat recommendation -> stop
 Uncertain technical decision: /cf:research -> traceable evidence -> decision handoff
 ```
+
+### Workflows you invoke by name
+
+| Claude Code | Codex CLI | When to use it |
+|---|---|---|
+| `/cf:adv` | `$cf-adv` | Clarify a decision and preview the outcome before implementation. |
+| `/cf:vibe` | `$cf-vibe` | Take an issue or request through the existing skills to a reviewed PR. Merging requires `--ship` or `--both` and a separate confirmation for the release branch. |
+| `/cf:toaa` | `$cf-toaa` | Confirm scope, success checks and permissions upfront for an autonomous run. Keep its brief and report in `plans/toaa/`. Existing Specs packets stay with Develop. |
+
+When Codex shows only skill names, use `/skills` to inspect descriptions or
+name a skill directly. The project install can also list routable skills with
+`node .codex/scripts/generate-skill-catalog.cjs --skills`. The three workflows
+above appear as explicit-only diagnostics.
 
 ## Quick Start
 

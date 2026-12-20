@@ -88,7 +88,11 @@ test('agents-built-with-hash-marker: every in-scope agent ships as TOML whose ma
     assert.equal(version, pkg.version);
     const body = text.slice(marker.length);
     assert.equal(sha256(body), digest, agent);
-    assert.equal(body, convertCodexAgentContent(fs.readFileSync(path.join(SRC, 'claude/agents', `${agent}.md`), 'utf8'), `${agent}.md`), `${agent} differs from the npx conversion`);
+    const native = convertCodexAgentContent(fs.readFileSync(path.join(SRC, 'claude/agents', `${agent}.md`), 'utf8'), `${agent}.md`);
+    const expected = native.replaceAll('.agents/skills/', '{CAFEKIT_ROOT}/skills/')
+      .replaceAll('.codex/references/', '{CAFEKIT_ROOT}/references/')
+      .replaceAll('.codex/agents/', '~/.codex/agents/');
+    assert.equal(body, expected, `${agent} differs from the native conversion with plugin paths`);
   }
 });
 

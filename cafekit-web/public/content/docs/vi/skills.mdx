@@ -19,6 +19,16 @@ Các workflow skills chính có trang riêng vì chúng quyết định cách c�
 
 <SupportSkillCatalog locale="vi" />
 
+## Ba workflow cần gọi đích danh
+
+| Claude Code | Codex CLI | Dùng khi nào |
+|---|---|---|
+| `/cf:adv` | `$cf-adv` | Làm rõ mục tiêu, xem trước kết quả và nhận tư vấn. |
+| `/cf:vibe` | `$cf-vibe` | Đi từ yêu cầu tới PR đã review. Chỉ merge với `--ship` hoặc `--both`, xác nhận riêng trước khi merge vào nhánh phát hành. |
+| `/cf:toaa` | `$cf-toaa` | Chốt phạm vi, quyền hạn và tiêu chí thành công rồi giao thực thi tự chủ. Báo cáo nằm ở `plans/toaa/`. |
+
+Với bộ Specs đã có, dùng `/cf:develop` hoặc `$cf-develop`. Khi Codex chỉ hiện tên skill, dùng `/skills` để xem mô tả.
+
 ## Routing rule
 
 Chọn skill nhỏ nhất phù hợp với task. Đừng ép full spec workflow cho fix nhỏ, và đừng bắt đầu code khi request vẫn còn mơ hồ.

@@ -37,7 +37,12 @@ to independent work groups:
 | 3-5 | 3 | Fact Checker plus all matching material lenses | about 10 per group |
 | 6+ | 4 | Fact Checker plus all matching material lenses | at least 15 total |
 
-Reviewer count is fixed by the table, not lens count. Give each reviewer a distinct primary lens; when material lenses exceed reviewers, combine related named lenses on one reviewer and keep every material lens assigned.
+Use the table as a target. Give each reviewer a distinct primary lens. If the
+runtime limits concurrency, run fresh reviews sequentially. If fewer independent
+reviewers are available, group related lenses and preserve every material lens
+and the full claim budget. Report actual coverage and limits. If no independent
+reviewer is available, keep the packet blocked and request a fresh review.
+The author cannot stand in for a reviewer.
 
 ## B2 — fresh-context red team
 

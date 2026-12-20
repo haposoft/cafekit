@@ -2,8 +2,6 @@
 
 Comprehensive guide for video understanding, temporal analysis, and YouTube processing using Gemini API.
 
-> **Note**: This guide covers video *analysis* (understanding existing videos). For video *generation* (creating new videos), see [Video Generation Reference](./video-generation.md).
-
 ## Core Capabilities
 
 - **Video Summarization**: Create concise summaries
@@ -12,7 +10,7 @@ Comprehensive guide for video understanding, temporal analysis, and YouTube proc
 - **Timestamp References**: Query specific moments (MM:SS format)
 - **Video Clipping**: Process specific segments
 - **Scene Detection**: Identify scene changes and transitions
-- **Multiple Videos**: Compare up to 10 videos (2.5+)
+- **Multiple Videos**: Compare clips within the selected model’s input limits
 - **YouTube Support**: Analyze YouTube videos directly
 - **Custom Frame Rate**: Adjust FPS sampling
 
@@ -22,12 +20,7 @@ Comprehensive guide for video understanding, temporal analysis, and YouTube proc
 
 ## Model Selection
 
-### Recommended
-- **gemma-4-31b-it**: 1M-2M context, balanced quality/speed; override with `GEMINI_MODEL` when needed.
-
-### Context Windows
-- **2M token models**: ~2 hours (default) or ~6 hours (low-res)
-- **1M token models**: ~1 hour (default) or ~3 hours (low-res)
+The default Gemini 3.8 Flash accepts video and returns text. [Video input](https://ai.google.dev/gemini-api/docs/video-understanding) for a 1M-token context can reach about three hours at low resolution or one hour at high resolution. Duration varies with FPS, prompt size and other inputs. See [file limits](../SKILL.md#limits).
 
 ## Basic Video Analysis
 
@@ -39,7 +32,7 @@ import os
 
 client = genai.Client(api_key=os.getenv('GEMINI_API_KEY'))
 
-# Upload video (File API for >20MB)
+# Upload video (File API for above the local 20 MiB threshold)
 myfile = client.files.upload(file='video.mp4')
 
 # Wait for processing
@@ -53,7 +46,7 @@ if myfile.state.name == 'FAILED':
 
 # Analyze
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Summarize this video in 3 key points', myfile]
 )
 print(response.text)
@@ -65,25 +58,25 @@ print(response.text)
 from google.genai import types
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Summarize the main topics discussed',
         types.Part.from_uri(
-            uri='https://www.youtube.com/watch?v=VIDEO_ID',
+            file_uri='https://www.youtube.com/watch?v=VIDEO_ID',
             mime_type='video/mp4'
         )
     ]
 )
 ```
 
-### Inline Video (<20MB)
+### Inline Video (small files)
 
 ```python
 with open('short-clip.mp4', 'rb') as f:
     video_bytes = f.read()
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'What happens in this video?',
         types.Part.from_bytes(data=video_bytes, mime_type='video/mp4')
@@ -98,13 +91,15 @@ response = client.models.generate_content(
 ```python
 # Analyze specific time range
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Summarize this segment',
-        types.Part.from_video_metadata(
-            file_uri=myfile.uri,
-            start_offset='40s',
-            end_offset='80s'
+        types.Part(
+            file_data=types.FileData(file_uri=myfile.uri, mime_type=myfile.mime_type),
+            video_metadata=types.VideoMetadata(
+                start_offset='40s',
+                end_offset='80s'
+            )
         )
     ]
 )
@@ -115,24 +110,28 @@ response = client.models.generate_content(
 ```python
 # Lower FPS for static content (saves tokens)
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Analyze this presentation',
-        types.Part.from_video_metadata(
-            file_uri=myfile.uri,
-            fps=0.5  # Sample every 2 seconds
+        types.Part(
+            file_data=types.FileData(file_uri=myfile.uri, mime_type=myfile.mime_type),
+            video_metadata=types.VideoMetadata(
+                fps=0.5  # Sample every 2 seconds
+            )
         )
     ]
 )
 
 # Higher FPS for fast-moving content
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Analyze rapid movements in this sports video',
-        types.Part.from_video_metadata(
-            file_uri=myfile.uri,
-            fps=5  # Sample 5 times per second
+        types.Part(
+            file_data=types.FileData(file_uri=myfile.uri, mime_type=myfile.mime_type),
+            video_metadata=types.VideoMetadata(
+                fps=5  # Sample 5 times per second
+            )
         )
     ]
 )
@@ -151,7 +150,7 @@ for video in [video1, video2]:
         video = client.files.get(name=video.name)
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Compare these two product demos. Which explains features better?',
         video1,
@@ -166,7 +165,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'What happens at 01:15 and how does it relate to 02:30?',
         myfile
@@ -178,7 +177,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Create a timeline with timestamps:
         - Key events
@@ -195,7 +194,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Identify all scene changes with timestamps and describe each scene',
         myfile
@@ -209,7 +208,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Transcribe the audio from this video',
         myfile
@@ -221,7 +220,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Transcribe with visual context:
         - Audio transcription
@@ -237,7 +236,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Transcribe with speaker labels and timestamps',
         myfile
@@ -251,7 +250,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Summarize this video:
         1. Main topic and purpose
@@ -267,7 +266,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Create educational materials:
         1. List key concepts taught
@@ -283,7 +282,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'List all actions performed in this tutorial with timestamps',
         myfile
@@ -295,7 +294,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Review video content:
         1. Identify any problematic content
@@ -311,7 +310,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Analyze interview:
         1. Questions asked (timestamps)
@@ -328,16 +327,18 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Analyze sports video:
         1. Key plays with timestamps
         2. Player movements and positioning
         3. Game strategy observations
         ''',
-        types.Part.from_video_metadata(
-            file_uri=myfile.uri,
-            fps=5  # Higher FPS for fast action
+        types.Part(
+            file_data=types.FileData(file_uri=myfile.uri, mime_type=myfile.mime_type),
+            video_metadata=types.VideoMetadata(
+                fps=5  # Higher FPS for fast action
+            )
         )
     ]
 )
@@ -358,43 +359,23 @@ response = client.models.generate_content(
 youtube_uri = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Create chapter markers with timestamps',
-        types.Part.from_uri(uri=youtube_uri, mime_type='video/mp4')
+        types.Part.from_uri(file_uri=youtube_uri, mime_type='video/mp4')
     ]
 )
 ```
 
-### Rate Limits
+### Token usage and quotas
 
-- **Free tier**: 8 hours of YouTube video per day
-- **Paid tier**: No length-based limits
-- Public videos only
-
-## Token Calculation
-
-Video tokens depend on resolution and FPS:
-
-**Default resolution** (~300 tokens/second):
-- 1 minute = 18,000 tokens
-- 10 minutes = 180,000 tokens
-- 1 hour = 1,080,000 tokens
-
-**Low resolution** (~100 tokens/second):
-- 1 minute = 6,000 tokens
-- 10 minutes = 60,000 tokens
-- 1 hour = 360,000 tokens
-
-**Context windows**:
-- 2M tokens ≈ 2 hours (default) or 6 hours (low-res)
-- 1M tokens ≈ 1 hour (default) or 3 hours (low-res)
+Video costs vary with resolution, sampling rate and duration. Check [current quotas](https://ai.google.dev/gemini-api/docs/rate-limits) and [pricing](https://ai.google.dev/gemini-api/docs/pricing) for your project.
 
 ## Best Practices
 
 ### File Management
 
-1. Use File API for videos >20MB (most videos)
+1. Use File API for videos above the local 20 MiB threshold (most videos)
 2. Wait for ACTIVE state before analysis
 3. Files auto-delete after 48 hours
 4. Clean up manually:
@@ -440,7 +421,7 @@ class VideoAnalysis(BaseModel):
     duration: str
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Analyze this video', myfile],
     config=genai.types.GenerateContentConfig(
         response_mime_type='application/json',
@@ -475,11 +456,6 @@ def upload_and_process_video(file_path, max_wait=300):
 
 ## Cost Optimization
 
-**Token costs** (Gemini 2.5 Flash at $1/1M):
-- 1 minute video (default): 18,000 tokens = $0.018
-- 10 minute video: 180,000 tokens = $0.18
-- 1 hour video: 1,080,000 tokens = $1.08
-
 **Strategies**:
 - Use video clipping for specific segments
 - Lower FPS for static content
@@ -489,13 +465,11 @@ def upload_and_process_video(file_path, max_wait=300):
 
 ## Limitations
 
-- Maximum 6 hours (low-res) or 2 hours (default)
 - YouTube videos must be public
 - No live streaming analysis
 - Files expire after 48 hours
 - Processing time varies by video length
 - No real-time processing
-- Limited to 10 videos per request (2.5+)
 
 ---
 
@@ -504,7 +478,6 @@ def upload_and_process_video(file_path, max_wait=300):
 **Current**: Video Analysis
 
 **Related Capabilities**:
-- [Video Generation](./video-generation.md) - Creating videos from text/images
 - [Audio Processing](./audio-processing.md) - Extract and analyze audio tracks
 - [Image Understanding](./vision-understanding.md) - Analyze individual frames
 

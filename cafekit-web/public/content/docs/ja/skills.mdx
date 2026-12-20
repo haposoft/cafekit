@@ -19,6 +19,16 @@ Main workflow skills は repo 内の work flow を変えるため、個別ペー
 
 <SupportSkillCatalog locale="ja" />
 
+## 明示的に呼び出すワークフロー
+
+| Claude Code | Codex CLI | 用途 |
+|---|---|---|
+| `/cf:adv` | `$cf-adv` | 実装前に目的を整理し、成果のイメージを確認して助言を得ます。 |
+| `/cf:vibe` | `$cf-vibe` | 依頼からレビュー済みの PR まで進めます。マージには `--ship` または `--both` が必要で、リリースブランチへのマージ前に確認します。 |
+| `/cf:toaa` | `$cf-toaa` | 範囲、権限、完了条件を合意してから自律的に実行します。報告は `plans/toaa/` に残ります。 |
+
+既存の Specs には `/cf:develop` または `$cf-develop` を使います。Codex で名前しか表示されない場合は `/skills` で説明を確認できます。
+
 ## Routing rule
 
 task に合う最小の skill を選びます。小さな fix に full spec workflow を強制せず、request が曖昧なまま code を始めません。

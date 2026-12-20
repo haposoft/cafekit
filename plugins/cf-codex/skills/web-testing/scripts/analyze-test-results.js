@@ -6,204 +6,128 @@
  * Options:
  *   --playwright <path>  Path to Playwright JSON results
  *   --vitest <path>      Path to Vitest JSON results
- *   --junit <path>       Path to JUnit XML results
+ *   --junit <path>       JUnit XML path or - for stdin
  *   --output <format>    Output format: text, json, markdown (default: text)
- *   --fail-threshold <n> Exit with code 1 if pass rate below n% (default: 0)
+ *   --fail-threshold <n> Exit with code 1 if pass rate below n% (default: 100, skips excluded)
  */
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('node:child_process');
+const parseVitest = require('./parse-vitest');
 
-// Parse arguments
-const args = process.argv.slice(2);
-function getArg(name) {
-  const index = args.indexOf(`--${name}`);
-  return index !== -1 ? args[index + 1] : null;
-}
-
-const playwrightPath = getArg('playwright');
-const vitestPath = getArg('vitest');
-const junitPath = getArg('junit');
-const outputFormat = getArg('output') || 'text';
-const failThreshold = parseInt(getArg('fail-threshold') || '0', 10);
-
-// Result aggregator
 const summary = {
-  total: 0,
-  passed: 0,
-  failed: 0,
-  skipped: 0,
-  flaky: 0,
-  duration: 0,
-  suites: [],
-  failures: [],
+  total: 0, passed: 0, failed: 0, skipped: 0, disabled: 0, flaky: 0,
+  duration: 0, suites: [], failures: [],
 };
 
-// Parse Playwright JSON results
-function parsePlaywright(filePath) {
-  if (!fs.existsSync(filePath)) {
-    console.error(`Playwright results not found: ${filePath}`);
-    return;
+function parseOptions(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const flag = argv[i];
+    const value = argv[i + 1];
+    if (!/^--(playwright|vitest|junit|output|fail-threshold)$/.test(flag)
+      || !value || value.startsWith('--') || Object.hasOwn(options, flag.slice(2))) {
+      throw new Error(`Invalid or duplicate option, or missing value: ${flag}`);
+    }
+    options[flag.slice(2)] = value;
   }
-
-  const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-
-  for (const suite of data.suites || []) {
-    parseSuite(suite, 'playwright');
+  const threshold = options['fail-threshold'] ?? '100';
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(threshold) || Number(threshold) > 100) {
+    throw new Error('--fail-threshold must be a percentage from 0 to 100');
   }
-
-  summary.duration += data.stats?.duration || 0;
+  if (!['text', 'json', 'markdown'].includes(options.output ?? 'text')) {
+    throw new Error('Expected --output text, json or markdown');
+  }
+  return { ...options, threshold: Number(threshold) };
 }
 
-function parseSuite(suite, source) {
-  const suiteSummary = {
-    name: suite.title || suite.file || 'Unknown',
-    source,
-    passed: 0,
-    failed: 0,
-    skipped: 0,
-  };
+function addSuite(suite) {
+  const before = summary.total;
+  for (const key of ['passed', 'failed', 'skipped', 'disabled']) {
+    summary[key] += suite[key] ?? 0;
+    summary.total += suite[key] ?? 0;
+  }
+  if (summary.total > before) summary.suites.push(suite);
+}
 
-  for (const spec of suite.specs || []) {
-    for (const test of spec.tests || []) {
-      summary.total++;
-      suiteSummary[test.status === 'expected' ? 'passed' : test.status]++;
-
-      if (test.status === 'expected') {
-        summary.passed++;
-      } else if (test.status === 'unexpected') {
-        summary.failed++;
+function parsePlaywrightSuite(suite) {
+  const name = suite.title || suite.file || 'Unknown';
+  const source = 'playwright';
+  const counts = { name, source, passed: 0, failed: 0, skipped: 0 };
+  for (const spec of suite.specs ?? []) {
+    for (const test of spec.tests) {
+      if (test.status === 'unexpected') {
+        counts.failed++;
         summary.failures.push({
-          name: `${suite.title} > ${spec.title}`,
-          source,
+          name: `${name} > ${spec.title}`, source,
           error: test.results?.[0]?.error?.message || 'Unknown error',
         });
       } else if (test.status === 'skipped') {
-        summary.skipped++;
-      } else if (test.status === 'flaky') {
-        summary.flaky++;
-        summary.passed++; // Flaky tests that eventually passed
+        counts.skipped++;
+      } else if (['expected', 'flaky'].includes(test.status)) {
+        counts.passed++;
+        if (test.status === 'flaky') summary.flaky++;
+      } else {
+        throw new Error('Invalid Playwright status');
       }
     }
   }
-
-  // Recurse into nested suites
-  for (const child of suite.suites || []) {
-    parseSuite(child, source);
-  }
-
-  if (suiteSummary.passed + suiteSummary.failed + suiteSummary.skipped > 0) {
-    summary.suites.push(suiteSummary);
-  }
+  addSuite(counts);
+  for (const child of suite.suites ?? []) parsePlaywrightSuite(child);
 }
 
-// Parse Vitest JSON results
-function parseVitest(filePath) {
-  if (!fs.existsSync(filePath)) {
-    console.error(`Vitest results not found: ${filePath}`);
-    return;
-  }
-
-  const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-
-  for (const file of data.testResults || []) {
-    const suiteSummary = {
-      name: path.basename(file.name),
-      source: 'vitest',
-      passed: 0,
-      failed: 0,
-      skipped: 0,
-    };
-
-    for (const test of file.assertionResults || []) {
-      summary.total++;
-
-      if (test.status === 'passed') {
-        summary.passed++;
-        suiteSummary.passed++;
-      } else if (test.status === 'failed') {
-        summary.failed++;
-        suiteSummary.failed++;
-        summary.failures.push({
-          name: test.fullName || test.title,
-          source: 'vitest',
-          error: test.failureMessages?.[0] || 'Unknown error',
-        });
-      } else if (test.status === 'skipped' || test.status === 'pending') {
-        summary.skipped++;
-        suiteSummary.skipped++;
-      }
-    }
-
-    summary.suites.push(suiteSummary);
-  }
-
-  summary.duration += data.startTime
-    ? Date.now() - data.startTime
-    : 0;
-}
-
-// Parse JUnit XML results
 function parseJunit(filePath) {
-  if (!fs.existsSync(filePath)) {
-    console.error(`JUnit results not found: ${filePath}`);
-    return;
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const result = spawnSync(python, ['-I', path.join(__dirname, 'parse-junit.py'), filePath],
+    { stdio: ['inherit', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (result.error?.code === 'ENOENT') throw new Error(`--junit requires Python 3 (${python} on PATH)`);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr.trim() || 'JUnit parser failed');
+  const data = JSON.parse(result.stdout);
+  for (const suite of data.suites) addSuite(suite);
+  for (const failure of data.failures) summary.failures.push(failure);
+  summary.duration += data.duration;
+}
+
+function analyze(options) {
+  for (const source of ['playwright', 'vitest', 'junit']) {
+    if (!options[source]) continue;
+    const before = summary.passed + summary.failed;
+    if (source === 'junit') {
+      parseJunit(options.junit);
+    } else {
+      const data = JSON.parse(fs.readFileSync(options[source], 'utf8'));
+      if (source === 'playwright') {
+        if (data.errors?.length) throw new Error('Playwright reported run errors');
+        for (const suite of data.suites) parsePlaywrightSuite(suite);
+        summary.duration += data.stats?.duration ?? 0;
+      } else {
+        summary.duration += parseVitest(data, summary.failures, addSuite);
+      }
+    }
+    if (before === summary.passed + summary.failed) throw new Error(`No tests executed in ${source}`);
   }
-
-  const xml = fs.readFileSync(filePath, 'utf-8');
-
-  // Simple XML parsing (avoid external dependencies)
-  const testsuites = xml.match(/<testsuite[^>]*>/g) || [];
-
-  for (const testsuite of testsuites) {
-    const name = testsuite.match(/name="([^"]+)"/)?.[1] || 'Unknown';
-    const tests = parseInt(testsuite.match(/tests="(\d+)"/)?.[1] || '0', 10);
-    const failures = parseInt(testsuite.match(/failures="(\d+)"/)?.[1] || '0', 10);
-    const skipped = parseInt(testsuite.match(/skipped="(\d+)"/)?.[1] || '0', 10);
-    const time = parseFloat(testsuite.match(/time="([\d.]+)"/)?.[1] || '0');
-
-    summary.total += tests;
-    summary.passed += tests - failures - skipped;
-    summary.failed += failures;
-    summary.skipped += skipped;
-    summary.duration += time * 1000;
-
-    summary.suites.push({
-      name,
-      source: 'junit',
-      passed: tests - failures - skipped,
-      failed: failures,
-      skipped,
-    });
+  if (!summary.total) throw new Error('No test results found. Specify --playwright, --vitest or --junit');
+  if (!Number.isSafeInteger(summary.total) || !Number.isFinite(summary.duration) || summary.duration < 0) {
+    throw new Error('Invalid test count or duration');
   }
-
-  // Extract failure details
-  const failureMatches = xml.matchAll(/<testcase[^>]*name="([^"]+)"[^>]*>[\s\S]*?<failure[^>]*>([\s\S]*?)<\/failure>/g);
-  for (const match of failureMatches) {
-    summary.failures.push({
-      name: match[1],
-      source: 'junit',
-      error: match[2].trim().slice(0, 200),
-    });
-  }
+  return (100 * summary.passed) / (summary.passed + summary.failed);
 }
 
 // Output formatters
-function outputText() {
-  const passRate = summary.total > 0
-    ? ((summary.passed / summary.total) * 100).toFixed(1)
-    : 0;
-
+function outputText(passRate) {
   console.log('\n📊 Test Results Summary');
   console.log('='.repeat(50));
   console.log(`Total:   ${summary.total}`);
   console.log(`Passed:  ${summary.passed} ✅`);
   console.log(`Failed:  ${summary.failed} ❌`);
   console.log(`Skipped: ${summary.skipped} ⏭️`);
+  if (summary.disabled) console.log(`Disabled: ${summary.disabled}`);
   if (summary.flaky > 0) {
     console.log(`Flaky:   ${summary.flaky} ⚠️`);
   }
-  console.log(`Pass Rate: ${passRate}%`);
+  console.log(`Pass Rate: ${passRate.toFixed(1)}%`);
   console.log(`Duration: ${(summary.duration / 1000).toFixed(2)}s`);
 
   if (summary.failures.length > 0) {
@@ -220,15 +144,7 @@ function outputText() {
   console.log('');
 }
 
-function outputJson() {
-  console.log(JSON.stringify(summary, null, 2));
-}
-
-function outputMarkdown() {
-  const passRate = summary.total > 0
-    ? ((summary.passed / summary.total) * 100).toFixed(1)
-    : 0;
-
+function outputMarkdown(passRate) {
   console.log('## Test Results Summary\n');
   console.log('| Metric | Value |');
   console.log('|--------|-------|');
@@ -236,7 +152,8 @@ function outputMarkdown() {
   console.log(`| Passed | ${summary.passed} ✅ |`);
   console.log(`| Failed | ${summary.failed} ❌ |`);
   console.log(`| Skipped | ${summary.skipped} |`);
-  console.log(`| Pass Rate | ${passRate}% |`);
+  if (summary.disabled) console.log(`| Disabled | ${summary.disabled} |`);
+  console.log(`| Pass Rate | ${passRate.toFixed(1)}% |`);
   console.log(`| Duration | ${(summary.duration / 1000).toFixed(2)}s |`);
 
   if (summary.failures.length > 0) {
@@ -247,34 +164,16 @@ function outputMarkdown() {
   }
 }
 
-// Main execution
-if (playwrightPath) parsePlaywright(playwrightPath);
-if (vitestPath) parseVitest(vitestPath);
-if (junitPath) parseJunit(junitPath);
-
-if (summary.total === 0) {
-  console.log('No test results found. Specify at least one input:');
-  console.log('  --playwright <path>  Playwright JSON results');
-  console.log('  --vitest <path>      Vitest JSON results');
-  console.log('  --junit <path>       JUnit XML results');
-  process.exit(1);
-}
-
-// Output results
-switch (outputFormat) {
-  case 'json':
-    outputJson();
-    break;
-  case 'markdown':
-    outputMarkdown();
-    break;
-  default:
-    outputText();
-}
-
-// Check threshold
-const passRate = (summary.passed / summary.total) * 100;
-if (failThreshold > 0 && passRate < failThreshold) {
-  console.error(`\n❌ Pass rate ${passRate.toFixed(1)}% below threshold ${failThreshold}%`);
-  process.exit(1);
+try {
+  const options = parseOptions(process.argv.slice(2));
+  const passRate = analyze(options);
+  if (options.output === 'json') console.log(JSON.stringify(summary, null, 2));
+  else if (options.output === 'markdown') outputMarkdown(passRate);
+  else outputText(passRate);
+  if (passRate < options.threshold) {
+    throw new Error(`Pass rate ${passRate.toFixed(1)}% below threshold ${options.threshold}%`);
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }

@@ -283,7 +283,8 @@ tree = ast.parse(case['source'])
 function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == case['function'])
 env = {}
 loaded = []
-def load_dotenv(target):
+def load_dotenv(target, override=False):
+    assert not override
     loaded.append(str(target))
     env['GEMINI_API_KEY'] = Path(target).read_text().strip()
 scope = {'Path': Path, 'Optional': __import__('typing').Optional, '__file__': case['script'],
@@ -293,7 +294,7 @@ result = scope[case['function']]()
 assert (result if case['function'] == 'find_api_key' else env.get('GEMINI_API_KEY')) == 'fixture-native-key', loaded
 assert loaded == [case['expected']], loaded
 `;
-  for (const [file, functionName] of [['media_optimizer.py', 'load_env_files'], ['document_converter.py', 'find_api_key']]) {
+  for (const [file, functionName] of [['media_optimizer.py', 'load_env_files'], ['document_converter.py', 'find_api_key'], ['gemini_batch_process.py', 'find_api_key']]) {
     const sourcePath = path.join(ROOT, 'src/claude/skills/ai-multimodal/scripts', file);
     const original = fs.readFileSync(sourcePath, 'utf8');
     for (const native of ['claude', 'codex']) {

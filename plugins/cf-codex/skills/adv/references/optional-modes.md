@@ -25,7 +25,7 @@ The controller does this itself; no agent posts to GitHub.
 
 ### `--agent`
 
-The controller relays; the agent `advisor` runs the interview and the advice. Spawn agent `advisor` with the original input, the flags, the state file path `plans/reports/YYYYMMDD-advise-<slug>-state.md`, and the report path. It must never be asked to spawn flag agents. Handle each reply by its first line:
+The controller relays; the agent `advisor` runs the interview and the advice. Spawn agent `advisor` with the original input, the flags, the state file path `plans/reports/YYYYMMDD-advise-<slug>-state.md`, and the report path. Give it the absolute path of the loaded `cf-adv` SKILL.md on every dispatch, including retries, so an isolated agent can resolve plugin files. It must never be asked to spawn flag agents. Handle each reply by its first line:
 
 1. `NEEDS_USER_INPUT` with a `json` block: pass the question verbatim to the native user-question tool.
 

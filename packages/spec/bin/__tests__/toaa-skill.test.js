@@ -144,6 +144,14 @@ test('commits and PRs go through cf:git, and protected branches are never pushed
   assert.match(body, /never work in the user's current checkout/);
 });
 
+test('a local run preserves uncommitted delivery and model selection respects authority', () => {
+  assert.match(skill(), /Without commit authority, run one writer at a time in the integration worktree/);
+  assert.match(skill(), /Preserve uncommitted work and report its path/);
+  assert.match(skill(), /Keep the current model unless the user authorizes selection and the host supports it/);
+  assert.match(orchestration(), /Subagents leave changes uncommitted/);
+  assert.match(orchestration(), /Without commit authority, test the accumulated changes in place/);
+});
+
 test('the final review runs in a fresh code-auditor, and partial delivery is reported as partial', () => {
   assert.match(skill(), /fresh `code-auditor` subagent with isolated context, never in the orchestrator/);
   assert.match(orchestration(), /Spawn a fresh `code-auditor` subagent/);

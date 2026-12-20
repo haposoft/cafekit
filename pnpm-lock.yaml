@@ -49,6 +49,9 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
 
   cafekit-web:
     dependencies:

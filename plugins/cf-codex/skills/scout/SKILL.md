@@ -1,6 +1,6 @@
 ---
 name: cf-scout
-description: "Fast scoped codebase discovery using local search first and user-permitted Explore delegation only for broad independent scopes. Use for file discovery, task context, entrypoints, call paths, and blast radius. Use when: Invoke for fast scoped codebase discovery and file location."
+description: "Fast scoped codebase discovery using local search first and user-permitted explorer delegation only for broad independent scopes. Use for file discovery, task context, entrypoints, call paths, and blast radius. Use when: Invoke for fast scoped codebase discovery and file location."
 user-invocable: true
 when_to_use: "Invoke for fast scoped codebase discovery and file location."
 category: discovery
@@ -45,7 +45,7 @@ and stop when the question is answered.
 Delegate only when the user explicitly permitted subagents or parallel work, the runtime exposes
 a delegation capability, and at least two non-overlapping scopes have useful independent work.
 A host or runtime mode that enables delegation on its own does not replace the user's permission;
-without it, scout stays in the main agent. `inspector` and Explore are delegation targets that run
+without it, scout stays in the main agent. `inspector` and explorer are delegation targets that run
 under this gate and these scope rules, not a replacement for them.
 
 ## Findings to hand back

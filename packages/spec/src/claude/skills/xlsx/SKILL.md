@@ -74,7 +74,10 @@ A user may ask you to create, edit, or analyze the contents of an .xlsx file. Yo
 
 ## Important Requirements
 
-**LibreOffice Required for Formula Recalculation**: You can assume LibreOffice is installed for recalculating formula values using the `recalc.py` script. The script automatically configures LibreOffice on first run
+**Formula recalculation** requires openpyxl and LibreOffice with `soffice` on PATH.
+Use `--with-document-skills --with-skills-deps` during installation or install
+`scripts/requirements.txt` in the project's Python environment. Install LibreOffice
+separately. The pandas examples below also require pandas.
 
 ## Reading and analyzing data
 
@@ -221,8 +224,10 @@ python recalc.py output.xlsx 30
 ```
 
 The script:
-- Automatically sets up LibreOffice macro on first run
-- Recalculates all formulas in all sheets
+- Uses a temporary LibreOffice profile with forced recalculation on load. No personal settings or macros are edited.
+- Exports a new workbook alongside the original and checks formulas and cached results before replacing it.
+- Exits 0 only for `success`. Timeouts (30 seconds by default), missing output, conversion failures and `errors_found` exit nonzero and leave the original unchanged.
+- Refuses replacement if the original file changes during conversion or VBA project bytes differ for an .xlsm workbook.
 - Scans ALL cells for Excel errors (#REF!, #DIV/0!, etc.)
 - Returns JSON with detailed error locations and counts
 - Works on both Linux and macOS
@@ -250,13 +255,13 @@ Quick checks to ensure formulas work correctly:
 - [ ] **Test edge cases**: Include zero, negative, and very large values
 
 ### Interpreting recalc.py Output
-The script returns JSON with error details:
+Conversion failures return an `error` message. A workbook with formula errors produces a report like this one.
 ```json
 {
-  "status": "success",           // or "errors_found"
-  "total_errors": 0,              // Total error count
-  "total_formulas": 42,           // Number of formulas in file
-  "error_summary": {              // Only present if errors found
+  "status": "errors_found",
+  "total_errors": 2,
+  "total_formulas": 42,
+  "error_summary": {
     "#REF!": {
       "count": 2,
       "locations": ["Sheet1!B5", "Sheet1!C10"]

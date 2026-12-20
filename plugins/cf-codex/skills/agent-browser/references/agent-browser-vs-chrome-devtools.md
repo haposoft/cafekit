@@ -6,7 +6,7 @@ Detailed comparison guide for choosing between browser automation skills.
 
 | Feature | agent-browser | chrome-devtools |
 |---------|---------------|-----------------|
-| **Engine** | Playwright (via Rust CLI) | Puppeteer |
+| **Engine** | Rust CLI | Puppeteer |
 | **Refs system** | `@e1` inline | `[ref=e1]` YAML |
 | **Session persistence** | Named sessions (`--session`) | `.browser-session.json` |
 | **Screenshot** | Basic | Auto-compress >5MB (Sharp) |
@@ -19,17 +19,7 @@ Detailed comparison guide for choosing between browser automation skills.
 | **Multi-tab** | Full support | Limited |
 | **Cloud browsers** | Browserbase native | Manual setup |
 | **Performance** | Rust CLI (fast) | Node.js |
-| **Custom scripts** | None (CLI only) | 20+ utilities |
-
-## Token Efficiency Benchmarks
-
-| Metric | agent-browser | chrome-devtools | Playwright MCP |
-|--------|---------------|-----------------|----------------|
-| Homepage snapshot | ~280 chars | ~300-500 chars | ~8,247 chars |
-| Context reduction | 93% vs MCP | 90% vs MCP | Baseline |
-| Tool definitions | ~2K tokens | 0 (CLI scripts) | ~17K tokens |
-
-**Conclusion:** Both agent-browser and chrome-devtools are similarly efficient. Both dramatically outperform Playwright MCP.
+| **Custom scripts** | None (CLI only) | Puppeteer scripts |
 
 ## Use Case Decision Tree
 
@@ -49,7 +39,7 @@ Need browser automation?
 |   +-- NO --> Continue
 |
 +-- Custom Puppeteer scripts?
-|   +-- YES --> chrome-devtools (20+ utilities)
+|   +-- YES --> chrome-devtools (Puppeteer scripts)
 |   +-- NO --> Continue
 |
 +-- WebSocket debugging?
@@ -71,9 +61,9 @@ node "$SKILL_DIR/screenshot.js" --url https://example.com --output ss.png
 
 # Long autonomous session -> agent-browser
 agent-browser --session test1 open https://example.com
-agent-browser snapshot -i
+agent-browser --session test1 snapshot -i
 # ... many interactions ...
-agent-browser close
+agent-browser --session test1 close
 ```
 
 ## Migration Guide
@@ -86,7 +76,7 @@ agent-browser close
 | `node aria-snapshot.js --url X` | `agent-browser open X && agent-browser snapshot -i` |
 | `node select-ref.js --ref e5 --action click` | `agent-browser click @e5` |
 | `node fill.js --selector "#email" --value "X"` | `agent-browser fill @e1 "X"` |
-| `node screenshot.js --output X.png` | `agent-browser screenshot -o X.png` |
+| `node screenshot.js --output X.png` | `agent-browser screenshot X.png` |
 | `node console.js --types error` | No direct equivalent |
 | `node network.js` | No direct equivalent |
 

@@ -276,7 +276,7 @@ function normalizeRuntimePaths(content, sourcePath = '') {
     .replace(/`\.claude`/g, '`.codex`');
   // This table describes every runtime's generated state, not the install root.
   if (sharedStateRoots) next = next.replace(stateRootsPattern, () => sharedStateRoots);
-  if (/\/ai-multimodal\/scripts\/(?:media_optimizer|document_converter)\.py$/.test(sourcePath.replace(/\\/g, '/'))) {
+  if (/\/ai-multimodal\/scripts\/(?:media_optimizer|document_converter|gemini_batch_process)\.py$/.test(sourcePath.replace(/\\/g, '/'))) {
     // Shared skills live under .agents; native support/config still lives in .codex.
     next = next.replace(/\bclaude_dir = skills_dir\.parent\b/g,
       "claude_dir = skills_dir.parent.parent / '.codex'");
@@ -324,7 +324,7 @@ function normalizeAgentInvocations(content) {
     ))
     .replace(/`Agent`/g, '`spawn_agent`')
     .replace(/\bAgent tool\b/g, 'spawn_agent tool')
-    .replace(/\bExplore subagents?\b/g, (match) => match.replace('Explore', 'explorer'))
+    .replace(/\bExplore(?= (?:subagents?|agents?|delegation|are delegation targets)\b)/g, 'explorer')
     .replace(/`SendMessage`/g, '`send_message`')
     .replace(/\bSendMessage\s*\(/g, 'send_message(');
 }
@@ -422,6 +422,12 @@ function convertCodexAgentContent(content, fileName = '') {
     }).join('\n');
   }
   let instructions = normalizeCodexBody(agentBody).trim();
+  // The shared advisor lists both project installs and a Claude-only plugin path.
+  // Codex uses one native path, remapped by the plugin builder when packaged.
+  if (name === 'advisor') {
+    instructions = instructions.replace(/1\. `\.agents\/skills\/adv\/SKILL\.md`\n2\. `\.agents\/skills\/adv\/SKILL\.md`\n3\. `\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/adv\/SKILL\.md`/,
+      '1. `.agents/skills/adv/SKILL.md`');
+  }
   const readOnly = ['brainstormer', 'code_auditor', 'inspector', 'researcher'].includes(name);
   if (readOnly) {
     instructions += '\n\n## Read-only role\n\nRead-only role: never create, never edit, and never delete files, and never run commands that write to disk; return findings in your reply.';

@@ -8,6 +8,8 @@ Checks:
 - Directory structure
 """
 
+from model_config import ANALYSIS_MODEL_DEFAULT, IMAGE_MODEL_DEFAULT
+
 import os
 import sys
 from pathlib import Path
@@ -87,10 +89,10 @@ def check_dependencies():
 def find_api_key():
     """Find the API key in the runtime environment."""
     print_header("Checking API Key Configuration")
-    api_key = os.getenv('GEMINI_API_KEY')
+    from gemini_batch_process import find_api_key as load_api_key
+    api_key = os.getenv('GEMINI_API_KEY') or load_api_key()
     if api_key:
-        print_success("API key found in process.env")
-        print_info(f"Key preview: {api_key[:20]}...{api_key[-4:]}")
+        print_success("API key configured")
         return api_key
     print_error("API key not found")
     return None
@@ -179,18 +181,15 @@ def provide_setup_instructions():
 
     print("\n2. Configure the API key (choose one method):")
 
-    print(f"\n   Option A: User global config (recommended)")
-    print(f"   $ echo 'GEMINI_API_KEY=your-api-key-here' >> ~/packages/spec/src/claude/.env")
-
     script_dir = Path(__file__).parent
     skill_dir = script_dir.parent
 
-    print(f"\n   Option B: Skill-specific config")
+    print(f"\n   Option A: Skill-specific config")
     print(f"   $ cd {skill_dir}")
     print(f"   $ cp .env.example .env")
     print(f"   $ # Edit .env and add your API key")
 
-    print(f"\n   Option C: Runtime environment (temporary)")
+    print(f"\n   Option B: Runtime environment (temporary)")
     print(f"   $ export GEMINI_API_KEY='your-api-key-here'")
 
     print("\n3. Verify setup:")
@@ -239,10 +238,8 @@ def main():
         print_info("\nNext steps:")
         print("  • Read SKILL.md for usage examples")
         print("  • Try: python scripts/gemini_batch_process.py --help")
-        print("\nImage generation models:")
-        print("  • gemma-4-31b-it-image    - Nano Banana Flash (DEFAULT - fast)")
-        print("  • imagen-4.0-generate-001   - Imagen 4 (alternative - production)")
-        print("  • gemma-4-31b-it-image-preview - Nano Banana Pro (4K text, reasoning)")
+        print(f"  • Analysis, transcription and extraction default: {ANALYSIS_MODEL_DEFAULT}")
+        print(f"  • Image generation default: {IMAGE_MODEL_DEFAULT}")
         print("\nExample (uses default model):")
         print("  python scripts/gemini_batch_process.py --task generate \\")
         print("    --prompt 'A sunset over mountains' --aspect-ratio 16:9 --size 2K")

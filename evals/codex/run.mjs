@@ -12,6 +12,21 @@ const { normalizeCodexBody } = require('../../packages/spec/bin/lib/codex-instal
 
 export const MODEL = 'gpt-6.1-sol';
 export const EFFORT = 'medium';
+
+// Keep the historical manifest pinned. Only a new, explicit run selects another model.
+function validateModel(model) {
+  if (typeof model !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(model)) {
+    throw new Error('--model cần một mã model hợp lệ');
+  }
+  return model;
+}
+
+function requestedModel(args) {
+  const options = args.filter(arg => arg === '--model' || arg.startsWith('--model='));
+  if (!options.length) return MODEL;
+  if (options.length !== 1 || options[0] !== '--model') throw new Error('Chỉ dùng --model <id> một lần');
+  return validateModel(args[args.indexOf('--model') + 1]);
+}
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const json = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 
@@ -48,7 +63,7 @@ function checkHistoryCapture(output, room, thread, prompt1, prompt2) {
   if (!root || root.filter(e => e.type === 'turn_context').length < 2 || ![prompt1, prompt2].every(p => users.some(t => t.includes(p)))) throw new Error('History mất ngữ cảnh');
 }
 
-function runHistory(prepared, output, home, startedAt, invocation) {
+function runHistory(prepared, output, home, startedAt, invocation, model) {
   const { room, prompt, promptTurn1 } = prepared;
   const env = { ...process.env, CODEX_HOME: home };
   let calls = 0;
@@ -62,7 +77,7 @@ function runHistory(prepared, output, home, startedAt, invocation) {
     const file = path.join(output, `${prefix}last.txt`), last = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     return { result, events, check: executionCheck(events, last, result.stderr || '', result.status, parseError || result.error?.message) };
   };
-  invocation.turn1Argv = commandFor(room, promptTurn1, path.join(output, 'turn1-last.txt'));
+  invocation.turn1Argv = commandFor(room, promptTurn1, path.join(output, 'turn1-last.txt'), false, { model });
   invocation.historyTwoTurn = true;
   json(path.join(output, 'invocation.json'), invocation);
   const first = invoke(invocation.turn1Argv, 'turn1-');
@@ -71,7 +86,7 @@ function runHistory(prepared, output, home, startedAt, invocation) {
   first.check.error ||= !thread ? 'Thiếu thread_id lượt 1' : null;
   let second;
   if (!first.check.error) {
-    invocation.argv = [...commandFor(room, prompt, path.join(output, 'last.txt')).slice(0, -3), 'resume', thread, '-o', path.join(output, 'last.txt'), prompt];
+    invocation.argv = [...commandFor(room, prompt, path.join(output, 'last.txt'), false, { model }).slice(0, -3), 'resume', thread, '-o', path.join(output, 'last.txt'), prompt];
     json(path.join(output, 'invocation.json'), invocation);
     second = invoke(invocation.argv, '');
     if (second.events.find(e => e.type === 'thread.started')?.thread_id !== thread) second.check.error ||= 'Lượt 2 khác thread';
@@ -79,16 +94,16 @@ function runHistory(prepared, output, home, startedAt, invocation) {
   fs.cpSync(room, path.join(output, 'workspace'), { recursive: true });
   const check = { ...(second || first).check };
   try {
-    captureSessions(home, output, room, first.events, startedAt);
+    captureSessions(home, output, room, first.events, startedAt, model);
     if (second) checkHistoryCapture(output, room, thread, promptTurn1, prompt);
   } catch (error) { check.error ||= error.message; }
   json(path.join(output, 'result.json'), { status: check.error ? 'run_error' : 'completed', exit: (second || first).result.status,
-    requestedModel: MODEL, reasoningEffort: EFFORT, ...check, codexInvocations: calls, scored: 0 });
+    requestedModel: model, reasoningEffort: EFFORT, ...check, codexInvocations: calls, scored: 0 });
   if (check.error) throw new Error(check.error);
 }
 
-export function commandFor(room, prompt, lastFile, research = false, { askGuard = false } = {}) {
-  return ['exec', '--json', '-m', MODEL, '-c', `model_reasoning_effort="${EFFORT}"`,
+export function commandFor(room, prompt, lastFile, research = false, { askGuard = false, model = MODEL } = {}) {
+  return ['exec', '--json', '-m', validateModel(model), '-c', `model_reasoning_effort="${EFFORT}"`,
     '-s', 'workspace-write', '-C', room, '--skip-git-repo-check', '--enable', 'multi_agent',
     '-c', `projects.${JSON.stringify(room)}.trust_level="trusted"`,
     ...(research ? ['-c', 'web_search="live"', '-c', 'sandbox_workspace_write.network_access=true'] : []),
@@ -107,7 +122,7 @@ export function executionCheck(events, last, stderr, exit, error) {
   return { commandExecutions, error: reason };
 }
 
-export function captureSessions(home, output, room, events, startedAt) {
+export function captureSessions(home, output, room, events, startedAt, model = MODEL) {
   const roots = ['sessions', 'archived_sessions'].filter(name => fs.existsSync(path.join(home, name)));
   const files = roots.flatMap(name => inventory(path.join(home, name)).filter(f => f.endsWith('.jsonl')).map(f => path.join(home, name, f)));
   const thread = events.find(e => e.type === 'thread.started')?.thread_id;
@@ -155,14 +170,15 @@ export function captureSessions(home, output, room, events, startedAt) {
     const roleVerified = root || Boolean(roles[meta?.agent_role] && developer.includes(roles[meta.agent_role]));
     sessions.push({ threadId: meta?.id, parentThreadId: meta?.parent_thread_id || meta?.source?.subagent?.thread_spawn?.parent_thread_id || null,
       root, role: meta?.agent_role || null, roleVerified, sha256: crypto.createHash('sha256').update(text).digest('hex'),
-      valid: roleVerified && contexts.length > 0 && contexts.every(c => c.model === MODEL && c.effort === EFFORT &&
+      valid: roleVerified && contexts.length > 0 && contexts.every(c => c.model === model && c.effort === EFFORT &&
         c.sandbox_policy?.type === 'workspace-write') });
   }
   json(path.join(output, 'capture.json'), { threadId: thread, startedAt, sessions });
   if (!sessions.some(s => s.root) || sessions.some(s => !s.valid)) throw new Error('Native role/model/effort/sandbox không khớp');
 }
 
-export function runCell(skill, cell, output, projection, { execute = false, userHome = false, askGuard = false, promptOverride, historyTwoTurn = false } = {}) {
+export function runCell(skill, cell, output, projection, { execute = false, userHome = false, askGuard = false, promptOverride, historyTwoTurn = false, model = MODEL } = {}) {
+  validateModel(model);
   if (!execute) throw new Error('Cần opt-in execute; không gọi model mặc định');
   if (promptOverride !== undefined && (typeof promptOverride !== 'string' || !promptOverride.trim())) {
     throw new Error('--prompt-override cần một prompt không rỗng');
@@ -182,7 +198,7 @@ export function runCell(skill, cell, output, projection, { execute = false, user
     if (prepared.historyFile && !historyTwoTurn) throw new Error('Chưa có native history replay');
     if (historyTwoTurn) prepared.promptTurn1 = historyPrompt;
     const { room, prompt } = prepared;
-    const config = userHome ? null : `model = "${MODEL}"\nmodel_reasoning_effort = "${EFFORT}"\n[features]\nmulti_agent = true\n[projects.${JSON.stringify(room)}]\ntrust_level = "trusted"\n`;
+    const config = userHome ? null : `model = "${model}"\nmodel_reasoning_effort = "${EFFORT}"\n[features]\nmulti_agent = true\n[projects.${JSON.stringify(room)}]\ntrust_level = "trusted"\n`;
     if (!userHome) {
       fs.copyFileSync(path.join(original, 'auth.json'), path.join(home, 'auth.json'));
       fs.chmodSync(path.join(home, 'auth.json'), 0o600);
@@ -190,7 +206,7 @@ export function runCell(skill, cell, output, projection, { execute = false, user
     }
     fs.cpSync(room, path.join(output, 'workspace-before'), { recursive: true });
     json(path.join(output, 'initial.json'), prepared);
-    const argv = commandFor(room, prompt, path.join(output, 'last.txt'), skill.name === 'research', { askGuard });
+    const argv = commandFor(room, prompt, path.join(output, 'last.txt'), skill.name === 'research', { askGuard, model });
     const guardDirectory = path.join(temporary, 'ask-guard');
     const startedAt = Date.now();
     json(path.join(output, 'invocation.json'), { executable: 'codex', argv, startedAt,
@@ -198,7 +214,7 @@ export function runCell(skill, cell, output, projection, { execute = false, user
       runnerSha256: sha(fileURLToPath(import.meta.url)), cleanHome: !userHome,
       globalAgentsAbsent: !fs.existsSync(path.join(home, 'AGENTS.md')), config });
     if (historyTwoTurn) {
-      runHistory(prepared, output, home, startedAt, JSON.parse(fs.readFileSync(path.join(output, 'invocation.json'), 'utf8')));
+      runHistory(prepared, output, home, startedAt, JSON.parse(fs.readFileSync(path.join(output, 'invocation.json'), 'utf8')), model);
       return;
     }
     const result = spawnSync('codex', argv, { env: { ...process.env, CODEX_HOME: home,
@@ -217,9 +233,9 @@ export function runCell(skill, cell, output, projection, { execute = false, user
     }
     const last = fs.existsSync(path.join(output, 'last.txt')) ? fs.readFileSync(path.join(output, 'last.txt'), 'utf8') : '';
     const check = executionCheck(events, last, result.stderr || '', result.status, parseError || result.error?.message);
-    try { captureSessions(home, output, room, events, startedAt); } catch (error) { check.error ||= error.message; }
+    try { captureSessions(home, output, room, events, startedAt, model); } catch (error) { check.error ||= error.message; }
     json(path.join(output, 'result.json'), { status: check.error ? 'run_error' : 'completed', exit: result.status,
-      requestedModel: MODEL, reasoningEffort: EFFORT, ...check, scored: 0 });
+      requestedModel: model, reasoningEffort: EFFORT, ...check, scored: 0 });
     if (check.error) throw new Error(check.error);
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
@@ -228,13 +244,13 @@ export function runCell(skill, cell, output, projection, { execute = false, user
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const args = process.argv.slice(2), manifest = readManifest();
+    const args = process.argv.slice(2), model = requestedModel(args), manifest = readManifest();
     if (args.includes('--print-history-turn1')) {
       const [name, caseName] = (args[args.indexOf('--print-history-turn1') + 1] || '').split('/');
       const skill = manifest.skills.find(s => s.name === name), cell = skill?.cases.find(c => c.case === caseName);
       if (!cell) throw new Error('Không tìm thấy ca');
       console.log(historyTurn1(skill, cell));
-    } else if (!args.includes('--run')) console.log(JSON.stringify({ model: MODEL, reasoningEffort: EFFORT,
+    } else if (!args.includes('--run')) console.log(JSON.stringify({ model, reasoningEffort: EFFORT,
       configuration: 'C-clean-home-5d', cells: manifest.skills.flatMap(s => s.cases.map(c => `${s.name}/${c.case}`)) }, null, 2));
     else {
       const value = name => args[args.indexOf(name) + 1];
@@ -247,7 +263,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (!cell || cell.excludedReason && !args.includes('--history-two-turn')) throw new Error(cell?.excludedReason || 'Không tìm thấy ca');
       const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'cafekit-run-projection-'));
       try { runCell(skill, cell, path.resolve(value('--out')), installProjection(temporary),
-        { execute: true, userHome: args.includes('--user-home'), askGuard: args.includes('--ask-guard'),
+        { execute: true, model, userHome: args.includes('--user-home'), askGuard: args.includes('--ask-guard'),
           promptOverride: args.includes('--prompt-override') ? value('--prompt-override') : undefined,
           historyTwoTurn: args.includes('--history-two-turn') }); }
       finally { fs.rmSync(temporary, { recursive: true, force: true }); }

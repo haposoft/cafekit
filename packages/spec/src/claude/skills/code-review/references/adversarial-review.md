@@ -1,52 +1,34 @@
 ---
 name: adversarial-review
-description: Stage 3 Red-Team Protocol for Hapo Code Review. Focuses on brutally breaking the code with hostle mindset and strict scope gates.
+description: Trace concrete counterexamples for the selected risk surface.
 ---
 
-# Adversarial Review (Stage 3)
+# Adversarial review
 
-This protocol is only activated after Stage 1 (Spec Compliance) and Stage 2 (Code Quality) have successfully scanned the surface of the codebase. It must portray absolute ruthlessness and zero tolerance.
+Follow `SKILL.md` for depth, severity and verdict. Select checks by risk and
+blast radius. A one-line change to an authorization check can require independent
+Critical review. Cover every required Critical obligation and verify reviewer
+independence and provenance. File and line counts never waive a check.
 
-## 1. The Scope Gate
+## Trace a failure
 
-Do not waste AI resources firing cannons at mosquitoes.
-**SKIP the Adversarial Stage** if ALL the following conditions match:
-- Total changed files <= 2
-- Total changed lines <= 30 (logic code only)
-- Does not touch core files (Configs, Authentication, Security, SQL, Package dependencies).
-*Note: Write `.Adversarial: Skipped (Modifications too small)` in the report.*
+Start at a changed entrypoint. Follow the input through validation, state changes,
+error handling and the observable result. Inspect the relevant controls.
 
-**MANDATORY ACTIVATION IF YOU SEE:**
-- Modifications to Login / Authorization / New API Routes.
-- Declaration / Addition of New npm Libraries (Lockfile changes) -> Sniff out Supply Chain risks.
+- **Access and input.** For login, authorization and new API routes, trace missing,
+  malformed and cross-tenant inputs, query parameterization, output encoding
+  and redaction of credentials in errors and logs.
+- **State and recovery.** Check null data, duplicates, timeouts, dropped requests,
+  concurrent updates, partial writes, retries and cleanup.
+- **Resources.** Trace unbounded queries, loops, repeated work and large renders
+  against reachable input sizes.
+- **Dependencies.** For new packages and lockfile changes, inspect resolved
+  versions, install scripts, permissions and the data exposed to the dependency.
 
-## 2. The Mindset
+## Report
 
-> "Hapo's job is not to stroke the Programmer's ego. Code always contains fatal flaws. Your job is to **Pierce the Bulletproof Vest**, proving that the Code can be wrong, can be Hacked, and can be Overloaded." 
-
-## 3. The Attack Vectors
-
-Do not review if a function has a pretty name. Look for:
-
-### 3.1. Security Holes
-- Have input forms been Sanitized against XSS?
-- Does SQL string concatenation expose Injection vulnerabilities?
-- Silly authorization errors (Auth Bypass) due to carelessly branching logic.
-- Are sensitive data (Stripe Keys, API Keys, JWT Tokens) likely to be dumped into Error Logs during application crashes?
-
-### 3.2. False Assumptions
-- Developers betting their life on the code: `const id = event.data.userId` without checking if `event.data` might be Null.
-- Trusting a 3rd party library call unconditionally, failing to consider the case where the Network drops during the server request.
-
-### 3.3. Resource Exhaustion & Infinite Loops
-- Querying a 1-million-row DB table without limits/pagination? Catch it immediately!
-- Rendering a Component with 1000 standard DOM nodes in ReactJS causing browser freezes or RAM leaks?
-
-### 3.4. Supply Chain Risks
-- Warn the Developer when installing an obscure package like `left-pad`. Could this library hide a dirty Logger running a stealth script to plant malware? 
-
-## 4. Adjudication
-When an error is found, it must be judged:
-- **[CRITICAL]** The system will definitely crash, or Hackers will 100% penetrate. Require an IMMEDIATE MERGE BLOCK and return the bash command for the User to fix it.
-- **[MEDIUM]** There is a flaw but the risk is minor (it still must be flagged for fixing).
-- **[REJECTED]** Self-awareness that the analysis is too harsh (False positive because the DB already has a defensive rule wrap). Be smart enough to Reject it yourself.
+Check whether an existing guard rules out each counterexample. Report supported
+findings with `path:line`, the triggering condition, impact and the smallest
+repair boundary. Apply the shared `Verdict` rules from `SKILL.md`. Respect the
+read-only test-run boundary. Missing independent review leaves Critical work
+blocked.

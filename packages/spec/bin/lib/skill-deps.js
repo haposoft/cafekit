@@ -271,6 +271,7 @@ function collectSkillPackages(skillsDir) {
 
 /** External binaries some skills shell out to — detected, never auto-installed. */
 const SYSTEM_TOOLS = [
+  { cmd: 'soffice', skills: ['xlsx'], why: 'xlsx (formula recalculation)', brew: 'brew install --cask libreoffice', apt: 'sudo apt install libreoffice-calc', win: 'winget install TheDocumentFoundation.LibreOffice' },
   { cmd: 'ffmpeg', skills: ['ai-multimodal'], why: 'ai-multimodal (audio/video)', brew: 'brew install ffmpeg', apt: 'sudo apt install ffmpeg', win: 'winget install ffmpeg' },
   { cmd: 'pdftotext', skills: ['pdf'], why: 'pdf (text extraction, poppler)', brew: 'brew install poppler', apt: 'sudo apt install poppler-utils', win: 'choco install poppler' },
   { cmd: 'rsvg-convert', skills: ['generate-graph'], why: 'generate-graph (PNG export, librsvg)', brew: 'brew install librsvg', apt: 'sudo apt install librsvg2-bin', win: 'choco install rsvg-convert' },

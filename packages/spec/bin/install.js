@@ -133,7 +133,6 @@ Options:
   -u, --upgrade, -f, --force   Alias of --force-overwrite
   --with-skills-deps   Install skill dependencies (Python venv + pip, npm,
                        Chromium/Playwright). Otherwise prompted interactively.
-                       Otherwise prompted interactively.
   --with-document-skills     Install docs/DOCX/PDF/PPTX/XLSX/multimodal skills
   --without-document-skills  Skip or remove CafeKit-owned document skills
   -y, --yes            Non-interactive: skip prompts, use defaults (CI)
