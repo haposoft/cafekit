@@ -39,6 +39,14 @@ Resolve one regular direct-child task inside `specs/<feature>/`. Reject path esc
 
 `sync-finalize` is the only promotion path for `FLASH_UNVERIFIED`. It requires fresh canonical PASS proof, revalidates Base/Head and artifacts, clears the flash blocker, then derives `done`. Caller-supplied promotion booleans and a marker alone have no authority.
 
+## Rebind
+
+Explicit `rebind` selects only tasks already `done`, limited to the named task
+when supplied. Rerun each selected Command verbatim and refresh its Receipt
+from current passing output. Never update hashes alone. On failure, mark that
+task `blocked` and label the old proof historical. Follow
+`references/rebind-and-audit.md` before editing.
+
 ## Audit
 
 Scan only `specs/<feature>/task-*.md` beside `plan.md`. Compare plan task rows, task filenames, dependencies, Status, acceptance mapping, and Receipts. Report missing files, unknown rows, cycles, duplicate fields, done-without-proof, proof-on-unfinished-task, and overlapping ownership.

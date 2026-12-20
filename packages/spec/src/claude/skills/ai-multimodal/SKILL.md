@@ -3,7 +3,7 @@ name: cf:ai-multimodal
 description: Analyze images/audio/video/documentation with Gemini API. Use for vision analysis, transcription, OCR, design extraction, and deep multimodal understanding.
 license: MIT
 user-invocable: true
-when_to_use: "Invoke to analyze or generate images, audio, or mixed-media content."
+when_to_use: "Analyze media, transcribe audio, extract documents, or generate images."
 category: utilities
 keywords: [multimodal, image, audio, vision]
 argument-hint: "[file-path] [prompt]"
@@ -13,7 +13,7 @@ metadata:
 ---
 # AI Multimodal
 
-Process audio, images, videos, documents using Gemini. Purely focused on robust analysis, transcription, and contextual extraction.
+Analyze media, transcribe recordings, extract documents and generate images using Gemini.
 
 ## Setup
 
@@ -23,36 +23,38 @@ export GEMINI_API_KEY="your-key"  # https://aistudio.google.com/apikey
 pip install google-genai python-dotenv pillow requests
 ```
 
-### API Key Rotation (Optional)
-
-For high-volume Gemini usage, configure multiple keys:
-
-```bash
-export GEMINI_API_KEY="key1"
-export GEMINI_API_KEY_2="key2"  # auto-rotates on rate limit
-```
-
 ## Quick Start
 
-**Verify setup**: `python scripts/check_setup.py`
-**Analyze media**: `python scripts/gemini_batch_process.py --files <file> --task <analyze|transcribe|extract>`
-  - TIP: When you're asked to analyze an image, check if `gemini` command is available, then use `echo "<prompt to analyze image>" | gemini -y -m "${GEMINI_MODEL:-gemma-4-31b-it}"`. If `gemini` command is not available, use `python scripts/gemini_batch_process.py --files <file> --task analyze` command.
+```bash
+# Inspect model routing offline using process environment overrides.
+python scripts/gemini_batch_process.py --files meeting.wav --dry-run
 
-> **Stdin support**: Pipe files via stdin for Gemini analysis (auto-detects PNG/JPG/PDF/WAV/MP3).
+# These commands contact Google. Only upload authorized media.
+python scripts/check_setup.py
+python scripts/gemini_batch_process.py --files image.jpg --task analyze --prompt "Describe the layout"
+python scripts/gemini_batch_process.py --files meeting.wav --task transcribe
+python scripts/gemini_batch_process.py --files document.pdf --task extract
+```
 
 ## Models
 
-### Google Gemini
-- **Analysis**: `gemma-4-31b-it` (recommended), `gemma-4-31b-it` (advanced)
+| Task | Default | Environment overrides in priority order |
+|------|---------|-----------------------------------------|
+| Analyze images, audio or video, transcribe, extract documents | [`gemini-3.8-flash`](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash) | `MULTIMODAL_MODEL`, `GEMINI_MODEL` |
+| Generate images | [`gemini-3.1-flash-image`](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-image) | `IMAGE_GEN_MODEL`, `GEMINI_IMAGE_GEN_MODEL` |
+
+`--model` takes priority. Choose a model that accepts the input and produces the requested output. [Gemma 4 31B](https://ai.google.dev/gemma/docs/core/model_card_4) cannot transcribe audio. Image generation may incur charges. A failed request never switches models automatically.
+
+Google [retired Imagen 4 and Veo on Gemini API](https://ai.google.dev/gemini-api/docs/deprecations). The legacy SDK routes require compatible endpoints and explicit overrides. `generate-video` has no default and accepts `VIDEO_GEN_MODEL` or `--model`.
 
 ## Scripts
 
-- **`gemini_batch_process.py`**: Gemini CLI for `transcribe|analyze|extract`. Auto-resolves API keys logic.
+- **`gemini_batch_process.py`**: Gemini CLI for `transcribe|analyze|extract`. Pass local files with `--files`.
 - **`media_optimizer.py`**: ffmpeg/Pillow preflight: compress/resize/convert media to stay within API limits.
-- **`document_converter.py`**: Gemini-powered PDF/image/Office → markdown converter.
+- **`document_converter.py`**: PDF/image/Office → Markdown. Office fidelity depends on model and API support. Use PDF for page layout.
 - **`check_setup.py`**: Setup checker for API keys and dependencies.
 
-Use `--help` for options.
+Generated images receive unique file names. Keep `--output` separate from inputs. Document conversion returns a failure and preserves the previous extraction if any file yields no text or fails. Use `--help` for options.
 
 ## References
 
@@ -66,11 +68,12 @@ Load for detailed guidance:
 
 ## Limits
 
-**Formats**: Audio (WAV/MP3/AAC, 9 hours 30 minutes), Images (PNG/JPEG/WEBP, 3.6k), Video (MP4/MOV, 6h), PDF (1k pages)
-**Size**: 20MB inline, 2GB File API
-**Important:** 
-- If you are going to generate a transcript of the audio, and the audio length is longer than 15 minutes, the transcript often gets truncated due to output token limits in the Gemini API response. To get the full transcript, you need to split the audio into smaller chunks (max 15 minutes per chunk) and transcribe each segment for a complete transcript.
-- If you are going to generate a transcript of the video and the video length is longer than 15 minutes, use ffmpeg to extract the audio from the video, truncate the audio to 15 minutes, transcribe all audio segments, and then combine the transcripts into a single transcript.
+Use the [model context and output limits](https://ai.google.dev/gemini-api/docs/models) alongside these input limits.
+
+- The scripts upload files larger than 20 MiB via the Files API. This is a local threshold. Google lists [inline payload limits](https://ai.google.dev/gemini-api/docs/file-input-methods) of 100 MB, or 50 MB for PDFs. Allow for encoding and prompts.
+- [Uploaded files](https://ai.google.dev/gemini-api/docs/files) expire after 48 hours, with up to 2 GB per file and 20 GB per project. [PDFs](https://ai.google.dev/gemini-api/docs/document-processing) still have a 50 MB and 1,000-page cap.
+- For long transcripts, split the full audio into segments of at most 15 minutes. For video transcription, extract the entire audio track first. Check coverage, shift timestamps back to the original timeline and combine all segments. The segment length is a workflow recommendation.
+
 **Transcription Output Requirements:**
 - Format: Markdown
 - Metadata: Duration, file size, generated date, description, file name, topics covered, etc.
@@ -89,4 +92,4 @@ Load for detailed guidance:
 ## Resources
 
 - [Gemini API Docs](https://ai.google.dev/gemini-api/docs/)
-- [Gemini Pricing](https://ai.google.dev/pricing)
+- [Gemini Pricing](https://ai.google.dev/gemini-api/docs/pricing)

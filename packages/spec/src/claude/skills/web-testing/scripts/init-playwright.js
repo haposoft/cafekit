@@ -119,7 +119,7 @@ test.describe('Accessibility', () => {
 });
 `;
 
-const authTest = `import { test, expect } from '../fixtures/auth';
+const authTest = `import { test, expect } from './fixtures/auth';
 
 test.describe('Authenticated User', () => {
   test('can access dashboard', async ({ authenticatedPage: page }) => {
@@ -149,24 +149,20 @@ async function globalSetup(config: FullConfig) {
 export default globalSetup;
 `;
 
-const componentTestConfig = `import { defineConfig, devices } from '@playwright/experimental-ct-react';
+const componentTestConfig = `import { defineConfig, devices } from '@playwright/test';
+
+const gallery = process.env.GALLERY_URL || 'http://localhost:3000/playwright/gallery/index.html';
 
 export default defineConfig({
-  testDir: './src',
-  testMatch: '**/*.ct.{ts,tsx}',
-  fullyParallel: true,
+  testDir: './tests/components',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
-  use: {
-    trace: 'on-first-retry',
-    ctPort: 3100,
-  },
+  use: { baseURL: gallery, serviceWorkers: 'block', trace: 'on-first-retry' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
   ],
+  webServer: { command: 'npm run dev', url: gallery, reuseExistingServer: !process.env.CI },
 });
 `;
 
@@ -208,8 +204,9 @@ writeFile('.env.test.example', envExample);
 // Component testing (optional)
 if (includeComponentTesting) {
   writeFile('playwright-ct.config.ts', componentTestConfig);
-  console.log('\n📦 Component testing config created. Install:');
-  console.log('   npm install -D @playwright/experimental-ct-react');
+  console.log('Serve a story gallery with window.mount and window.unmount at GALLERY_URL.');
+  console.log('Add stories and tests/components/*.spec.ts using the @playwright/test mount fixture.');
+  console.log('See https://playwright.dev/docs/test-components before running the component project.');
 }
 
 // Package.json scripts suggestion
@@ -227,7 +224,7 @@ console.log('   npm install -D @playwright/test');
 console.log('   npx playwright install');
 
 if (includeComponentTesting) {
-  console.log('   npm install -D @playwright/experimental-ct-react');
+  console.log('   npx playwright test -c playwright-ct.config.ts');
 }
 
 console.log('\n✨ Playwright setup complete!\n');

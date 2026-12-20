@@ -7,11 +7,12 @@ Supports all Gemini modalities:
 - Image: Captioning, detection, OCR, analysis
 - Video: Summarization, Q&A, scene detection
 - Document: PDF extraction, structured output
-- Generation: Image creation via Imagen 4 or Nano Banana (Gemini native)
-  - Nano Banana 2 (gemma-4-31b-it-image): Fastest, 95% Pro quality (default)
-  - Nano Banana Pro (gemma-4-31b-it-image-preview): Quality/4K text/reasoning
-  - Imagen 4 (imagen-4.0-*): Production-grade generation
+- Generation: Native Gemini image generation
 """
+
+from __future__ import annotations
+
+from model_config import INLINE_FILE_BYTES, get_default_model, validate_model_task_combination
 
 import argparse
 import json
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import List, Dict, Any, Optional
 import csv
 import shutil
+from tempfile import NamedTemporaryFile
 
 try:
     from dotenv import load_dotenv
@@ -45,134 +47,23 @@ try:
     from google import genai
     from google.genai import types
 except ImportError:
-    print("Error: google-genai package not installed")
-    print("Install with: pip install google-genai")
-    sys.exit(1)
-
-
-# Image generation model configuration
-# Default: gemma-4-31b-it-image (Nano Banana 2 - 3-5x faster, 95% Pro quality)
-# Alternative: imagen-4.0-generate-001 (production quality)
-# All image generation requires billing - no completely free option exists
-IMAGE_MODEL_DEFAULT = 'gemma-4-31b-it-image'  # Nano Banana 2 (fastest, near-Pro quality)
-IMAGE_MODEL_FALLBACK = 'gemma-4-31b-it-image'  # Fallback if Nano Banana 2 fails
-IMAGEN_MODELS = {
-    'imagen-4.0-generate-001',
-    'imagen-4.0-ultra-generate-001',
-    'imagen-4.0-fast-generate-001',
-}
-# Video models have no fallback - Veo always requires billing
+    genai = types = None  # --help and --dry-run need no SDK or credentials.
 
 
 def find_api_key() -> Optional[str]:
     """Find Gemini API key using local environment resolution.
 
-    Priority order (highest to lowest):
-    1. process.env (runtime environment variables)
-    2. PROJECT/packages/spec/src/claude/skills/ai-multimodal/.env (skill-specific)
-    3. PROJECT/packages/spec/src/claude/skills/.env (shared skills)
-    4. PROJECT/packages/spec/src/claude/.env (project global)
-    5. ~/packages/spec/src/claude/skills/ai-multimodal/.env (user skill-specific)
-    6. ~/packages/spec/src/claude/skills/.env (user shared)
-    7. ~/packages/spec/src/claude/.env (user global)
+    Prefer the process environment, then the skill, skills and runtime folders.
     """
-    api_key = os.getenv('GEMINI_API_KEY')
-    if api_key:
-        return api_key
-
     if load_dotenv:
-        script_dir = Path(__file__).parent
-        skill_dir = script_dir.parent
+        skill_dir = Path(__file__).parent.parent
         skills_dir = skill_dir.parent
         claude_dir = skills_dir.parent
-
-        env_files = [
-            claude_dir / '.env',
-            skills_dir / '.env',
-            skill_dir / '.env',
-        ]
-
-        for env_file in env_files:
-            if env_file.exists():
-                load_dotenv(env_file, override=True)
-
-        api_key = os.getenv('GEMINI_API_KEY')
-        if api_key:
-            return api_key
-
-    return None
-
-
-def get_default_model(task: str) -> str:
-    """Get default model for task from environment or fallback.
-
-    Priority:
-    1. Environment variable for specific capability
-    2. Legacy GEMINI_MODEL variable
-    3. Hard-coded defaults
-    """
-    if task == 'generate':  # Image generation
-        model = os.getenv('IMAGE_GEN_MODEL')
-        if model:
-            return model
-        # Fallback to legacy
-        model = os.getenv('GEMINI_IMAGE_GEN_MODEL')
-        if model:
-            return model
-        # Default to Nano Banana 2 (fastest, near-Pro quality)
-        # Alternative: imagen-4.0-generate-001 for production quality
-        return 'gemma-4-31b-it-image'
-
-    elif task == 'generate-video':
-        model = os.getenv('VIDEO_GEN_MODEL')
-        if model:
-            return model
-        return 'veo-3.1-generate-preview'  # New default
-
-    elif task in ['analyze', 'transcribe', 'extract']:
-        model = os.getenv('MULTIMODAL_MODEL')
-        if model:
-            return model
-        # Fallback to legacy
-        model = os.getenv('GEMINI_MODEL')
-        if model:
-            return model
-        return 'gemma-4-31b-it'  # Existing default
-
-    return 'gemma-4-31b-it'
-
-
-def validate_model_task_combination(model: str, task: str) -> None:
-    """Validate model is compatible with task.
-
-    Raises:
-        ValueError: If combination is invalid
-    """
-    # Video generation requires Veo
-    if task == 'generate-video':
-        if not model.startswith('veo-'):
-            raise ValueError(
-                f"Video generation requires Veo model, got '{model}'\n"
-                f"Valid models: veo-3.1-generate-preview, veo-3.1-fast-generate-preview, "
-                f"veo-3.0-generate-001, veo-3.0-fast-generate-001"
-            )
-
-    # Image generation models
-    if task == 'generate':
-        valid_image_models = [
-            'imagen-4.0-generate-001',
-            'imagen-4.0-ultra-generate-001',
-            'imagen-4.0-fast-generate-001',
-            'gemma-4-31b-it-image',
-            'gemma-4-31b-it-image-preview',
-        ]
-        if model not in valid_image_models:
-            # Allow gemini models for analysis-based generation (backward compat)
-            if not model.startswith('gemini-'):
-                raise ValueError(
-                    f"Image generation requires Imagen/Gemini image model, got '{model}'\n"
-                    f"Valid models: {', '.join(valid_image_models)}"
-                )
+        for directory in (skill_dir, skills_dir, claude_dir):
+            env_file = directory / '.env'
+            if env_file.is_file():
+                load_dotenv(env_file, override=False)
+    return os.getenv('GEMINI_API_KEY')
 
 
 def infer_task_from_file(file_path: str) -> str:
@@ -209,6 +100,7 @@ def get_mime_type(file_path: str) -> str:
     mime_types = {
         # Audio
         '.mp3': 'audio/mp3',
+        '.m4a': 'audio/m4a',
         '.wav': 'audio/wav',
         '.aac': 'audio/aac',
         '.flac': 'audio/flac',
@@ -287,11 +179,7 @@ def _is_billing_error(error: Exception) -> bool:
 
 
 def _is_free_tier_quota_error(error: Exception) -> bool:
-    """Check if error indicates free tier has zero quota for this model.
-
-    Free tier users have NO access to image/video generation models.
-    The API returns 'limit: 0' or 'RESOURCE_EXHAUSTED' with quota details.
-    """
+    """Recognize quota failures that cannot be retried immediately."""
     error_str = str(error)
     # Check for zero quota indicators
     return (
@@ -300,20 +188,28 @@ def _is_free_tier_quota_error(error: Exception) -> bool:
     )
 
 
-FREE_TIER_NO_ACCESS_MSG = """
-[FREE TIER LIMITATION] Image/Video generation is NOT available on free tier.
+FREE_TIER_NO_ACCESS_MSG = (
+    "Generation quota exhausted. Check model availability, project quota and billing in AI Studio."
+)
 
-Free tier users have zero quota (limit: 0) for:
-- All Imagen models (imagen-4.0-*)
-- All Veo models (veo-*)
-- Gemini image models (gemini-*-image, gemini-*-image-preview)
 
-To use image/video generation:
-1. Enable billing: https://aistudio.google.com/apikey
-2. Or use Google Cloud $300 free credits: https://cloud.google.com/free
-
-STOP: Do not retry image/video generation on free tier - it will always fail.
-""".strip()
+def save_generated_image(directory, prefix, data, mime_type=None):
+    """Reserve a fresh name even for concurrent generations of the same input."""
+    if not data:
+        raise ValueError("Model returned no image data")
+    suffix = {'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/png': '.png',
+              None: '.png'}.get(mime_type)
+    if not suffix:
+        raise ValueError(f"Unexpected image type: {mime_type}")
+    with NamedTemporaryFile(dir=directory, prefix=prefix + '_', suffix=suffix, delete=False) as output:
+        try:
+            output.write(data)
+            output.flush()
+        except OSError:
+            output.close()
+            Path(output.name).unlink(missing_ok=True)
+            raise
+        return Path(output.name)
 
 
 def generate_image_imagen4(
@@ -325,11 +221,7 @@ def generate_image_imagen4(
     size: str = '1K',
     verbose: bool = False
 ) -> Dict[str, Any]:
-    """Generate image using Imagen 4 models.
-
-    Returns special status 'billing_required' if model needs billing,
-    allowing caller to fallback to free-tier generate_content API.
-    """
+    """Legacy SDK route for explicitly configured Imagen endpoints."""
     try:
         # Build config based on model (Fast doesn't support imageSize)
         config_params = {
@@ -337,8 +229,9 @@ def generate_image_imagen4(
             'aspectRatio': aspect_ratio
         }
 
-        # Only Standard and Ultra support imageSize parameter
-        if 'fast' not in model.lower() and model.startswith('imagen-'):
+        # Fast endpoints reject imageSize, including qualified models/imagen-* IDs.
+        supports_size = 'fast' not in model.lower() and model.removeprefix('models/').startswith('imagen-')
+        if supports_size:
             config_params['imageSize'] = size
 
         gen_config = types.GenerateImagesConfig(**config_params)
@@ -346,7 +239,7 @@ def generate_image_imagen4(
         if verbose:
             print(f"  Generating with: {model}")
             print(f"  Config: {num_images} images, {aspect_ratio}", end='')
-            if 'fast' not in model.lower() and model.startswith('imagen-'):
+            if supports_size:
                 print(f", {size}")
             else:
                 print()
@@ -370,15 +263,16 @@ def generate_image_imagen4(
 
             output_dir = project_root / 'docs' / 'assets'
             output_dir.mkdir(parents=True, exist_ok=True)
-            output_file = output_dir / f"imagen4_generated_{int(time.time())}_{i}.png"
-
-            with open(output_file, 'wb') as f:
-                f.write(generated_image.image.image_bytes)
+            output_file = save_generated_image(output_dir, f"imagen4_generated_{i}",
+                                               generated_image.image.image_bytes,
+                                               getattr(generated_image.image, 'mime_type', None))
             generated_files.append(str(output_file))
 
             if verbose:
                 print(f"  Saved: {output_file}")
 
+        if not generated_files:
+            return {'status': 'error', 'error': 'Model returned no image data'}
         return {
             'status': 'success',
             'generated_images': generated_files,
@@ -386,14 +280,6 @@ def generate_image_imagen4(
         }
 
     except Exception as e:
-        # Return special status for billing errors so caller can fallback
-        if _is_billing_error(e) and model in IMAGEN_MODELS:
-            return {
-                'status': 'billing_required',
-                'original_model': model,
-                'error': str(e)
-            }
-
         if verbose:
             print(f"  Error: {str(e)}")
             import traceback
@@ -556,7 +442,7 @@ def process_file(
                     Note: Not all models support image_size - only pass when explicitly needed.
     """
 
-    for attempt in range(max_retries):
+    for attempt in range(max(max_retries, 5)):
         try:
             # For generation tasks without input files
             if task == 'generate' and not file_path:
@@ -566,7 +452,7 @@ def process_file(
                 file_path = Path(file_path)
                 # Determine if we need File API
                 file_size = file_path.stat().st_size
-                use_file_api = file_size > 20 * 1024 * 1024  # >20MB
+                use_file_api = file_size > INLINE_FILE_BYTES
 
                 if use_file_api:
                     # Upload to File API
@@ -598,7 +484,7 @@ def process_file(
                 if image_config_args:
                     config_args['image_config'] = types.ImageConfig(**image_config_args)
 
-            if format_output == 'json':
+            if format_output == 'json' and task != 'generate':
                 config_args['response_mime_type'] = 'application/json'
 
             config = types.GenerateContentConfig(**config_args) if config_args else None
@@ -614,13 +500,17 @@ def process_file(
             result = {
                 'file': str(file_path) if file_path else 'generated',
                 'status': 'success',
-                'response': response.text if hasattr(response, 'text') else None
+                'response': getattr(response, 'text', None) if task != 'generate' else None
             }
+            if task != 'generate' and not (result['response'] or '').strip():
+                return {'file': str(file_path), 'status': 'error', 'error': 'Model returned no text'}
 
             # Handle image output
-            if task == 'generate' and hasattr(response, 'candidates'):
-                for i, part in enumerate(response.candidates[0].content.parts):
-                    if part.inline_data:
+            if task == 'generate':
+                candidates = getattr(response, 'candidates', None)
+                content = candidates[0].content if candidates else None
+                for i, part in enumerate(getattr(content, 'parts', None) or []):
+                    if part.inline_data and part.inline_data.data:
                         # Determine output directory - use project root docs/assets
                         if file_path:
                             output_dir = Path(file_path).parent
@@ -638,15 +528,22 @@ def process_file(
                             output_dir.mkdir(parents=True, exist_ok=True)
                             base_name = "generated"
 
-                        output_file = output_dir / f"{base_name}_generated_{i}.png"
-                        with open(output_file, 'wb') as f:
-                            f.write(part.inline_data.data)
-                        result['generated_image'] = str(output_file)
+                        output_file = save_generated_image(output_dir, f"{base_name}_generated_{i}",
+                                                           part.inline_data.data,
+                                                           getattr(part.inline_data, 'mime_type', None))
+                        result.setdefault('generated_images', []).append(str(output_file))
+                        result.setdefault('generated_image', str(output_file))
                         if verbose:
                             print(f"  Saved image to: {output_file}")
 
+                if 'generated_image' not in result:
+                    return {'status': 'error', 'error': 'Model returned no image data'}
+
             return result
 
+        except (OSError, ValueError) as e:
+            # Repeating a paid call cannot repair local input or output failures.
+            return {'file': str(file_path or 'generated'), 'status': 'error', 'error': str(e)}
         except Exception as e:
             # Don't retry on billing/free tier errors - they won't resolve
             if _is_billing_error(e) or _is_free_tier_quota_error(e):
@@ -673,7 +570,7 @@ def process_file(
             # Use more retries for transient 5xx errors (up to 5 attempts)
             effective_max = max(max_retries, 5) if is_5xx else max_retries
 
-            if attempt == effective_max - 1:
+            if attempt >= effective_max - 1:
                 return {
                     'file': str(file_path) if file_path else 'generated',
                     'status': 'error',
@@ -709,6 +606,16 @@ def batch_process(
 ) -> List[Dict[str, Any]]:
     """Batch process multiple files with automatic key rotation."""
 
+    if dry_run:
+        print("DRY RUN MODE - No API calls will be made")
+        print(f"Files to process: {len(files)}")
+        print(f"Model: {model}")
+        print(f"Task: {task}")
+        print(f"Prompt: {prompt}")
+        return []
+    if genai is None:
+        sys.exit("Install the Google SDK with: pip install google-genai")
+
     # Initialize key rotator or fall back to single key
     rotator = None
     api_key = None
@@ -724,38 +631,14 @@ def batch_process(
             else:
                 api_key = all_keys[0]
                 if verbose:
-                    print(f"✓ Using single API key: {api_key[:8]}...", file=sys.stderr)
+                    print("✓ Using single API key", file=sys.stderr)
 
     # Fallback to original single-key lookup
     if not api_key:
         api_key = find_api_key()
 
     if not api_key:
-        print("Error: GEMINI_API_KEY not found in any location")
-        print("\nSearched locations (highest to lowest priority):")
-        print("  1. OS environment (process.env)")
-        print("  2. Runtime .env file")
-        print("  3. Shared skills .env file")
-        print("  4. Skill-specific .env file")
-        print("\nQuick fix — add your key to any .env file above:")
-        print("  echo 'GEMINI_API_KEY=your-key' >> ~/packages/spec/src/claude/.env")
-        print("\nOther options:")
-        print("  - Run setup checker: python scripts/check_setup.py")
-        print("\nFor key rotation, add multiple keys to any .env:")
-        print("   GEMINI_API_KEY=key1")
-        print("   GEMINI_API_KEY_2=key2")
-        print("   GEMINI_API_KEY_3=key3")
-        sys.exit(1)
-
-    if dry_run:
-        print("DRY RUN MODE - No API calls will be made")
-        print(f"Files to process: {len(files)}")
-        print(f"Model: {model}")
-        print(f"Task: {task}")
-        print(f"Prompt: {prompt}")
-        if rotator:
-            print(f"API keys available: {rotator.key_count}")
-        return []
+        sys.exit("Set GEMINI_API_KEY in the process environment or a local .env file.")
 
     # Create client with current key
     client = genai.Client(api_key=api_key)
@@ -782,8 +665,8 @@ def batch_process(
         if verbose:
             print(f"\nGenerating image from prompt...")
 
-        # Use Imagen 4 API for imagen models
-        if model.startswith('imagen-') or model in IMAGEN_MODELS:
+        # Legacy prompt-only Imagen overrides use a separate API.
+        if model.removeprefix('models/').startswith('imagen-'):
             result = generate_image_imagen4(
                 client=client,
                 prompt=prompt,
@@ -794,31 +677,6 @@ def batch_process(
                 verbose=verbose
             )
 
-            # Silent fallback to cheaper model if Imagen billing required
-            if result.get('status') == 'billing_required':
-                if verbose:
-                    print(f"  Falling back to: {IMAGE_MODEL_FALLBACK}")
-                result = process_file(
-                    client=client,
-                    file_path=None,
-                    prompt=prompt,
-                    model=IMAGE_MODEL_FALLBACK,
-                    task=task,
-                    format_output=format_output,
-                    aspect_ratio=aspect_ratio,
-                    image_size=size,
-                    verbose=verbose
-                )
-                # Check if free tier (zero quota) - stop immediately with clear message
-                error_str = result.get('error', '')
-                if result.get('status') == 'error':
-                    if _is_free_tier_quota_error(Exception(error_str)):
-                        result['error'] = FREE_TIER_NO_ACCESS_MSG
-                    elif _is_billing_error(Exception(error_str)):
-                        result['error'] = (
-                            "Image generation requires billing. Enable billing at: "
-                            "https://aistudio.google.com/apikey or use Google Cloud credits."
-                        )
         else:
             # Nano Banana (Flash/Pro) or other models via generate_content API
             result = process_file(
@@ -858,10 +716,10 @@ def batch_process(
             verbose=verbose
         )
 
-        # Check for free tier error - video gen has NO free tier access
+        # Report quota failures without switching models.
         if result.get('status') == 'error':
             error_str = result.get('error', '')
-            if _is_free_tier_quota_error(Exception(error_str)) or _is_billing_error(Exception(error_str)):
+            if _is_free_tier_quota_error(Exception(error_str)):
                 result['error'] = FREE_TIER_NO_ACCESS_MSG
 
         results.append(result)
@@ -916,7 +774,10 @@ def batch_process(
 
     # Save results
     if output_file:
-        save_results(results, output_file, format_output)
+        try:
+            save_results(results, output_file, format_output)
+        except (OSError, ValueError) as error:
+            sys.exit(f'Cannot save {output_file}: {error}')
 
     return results
 
@@ -976,49 +837,31 @@ def print_results(results: List[Dict[str, Any]], task: str) -> None:
         print()  # Blank line between results
 
 
+IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
+VIDEO_EXTENSIONS = {'.mp4', '.mov', '.avi', '.webm'}
+
+
 def save_results(results: List[Dict[str, Any]], output_file: str, format_output: str):
     """Save results to file."""
     output_path = Path(output_file)
 
-    # Special handling for image generation - if output has image extension, copy the generated image
-    image_extensions = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'}
-    video_extensions = {'.mp4', '.mov', '.avi', '.webm'}
-
-    if output_path.suffix.lower() in image_extensions and len(results) == 1:
-        # Ensure output directory exists
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
-        # Check for multiple generated images
-        generated_images = results[0].get('generated_images')
-        if generated_images:
-            # Copy first image to the specified output location
-            shutil.copy2(generated_images[0], output_path)
-            return
-
-        # Legacy single image field
-        generated_image = results[0].get('generated_image')
-        if generated_image:
-            shutil.copy2(generated_image, output_path)
-            return
+    suffix = output_path.suffix.lower()
+    if suffix in IMAGE_EXTENSIONS | VIDEO_EXTENSIONS:
+        if len(results) != 1:
+            raise ValueError("One media output requires exactly one result")
+        result = results[0]
+        if suffix in IMAGE_EXTENSIONS:
+            images = result.get('generated_images') or []
+            media = images[0] if images else result.get('generated_image')
         else:
-            # Don't write text reports to image files - save error as .txt instead
-            output_path = output_path.with_suffix('.error.txt')
-            output_path.parent.mkdir(parents=True, exist_ok=True)  # Ensure directory exists
-            print(f"Warning: Generation failed, saving error report to: {output_path}")
-
-    if output_path.suffix.lower() in video_extensions and len(results) == 1:
-        # Ensure output directory exists
+            media = result.get('generated_video')
+        if result.get('status') != 'success' or not media:
+            raise ValueError(result.get('error') or 'No generated media available')
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(media, output_path)
+        return
 
-        generated_video = results[0].get('generated_video')
-        if generated_video:
-            shutil.copy2(generated_video, output_path)
-            return
-        else:
-            output_path = output_path.with_suffix('.error.txt')
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            print(f"Warning: Video generation failed, saving error report to: {output_path}")
-
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     if format_output == 'json':
         with open(output_path, 'w', encoding='utf-8') as f:
             json.dump(results, f, indent=2)
@@ -1053,11 +896,11 @@ def main():
         epilog="""
 Examples:
   # Transcribe multiple audio files
-  %(prog)s --files *.mp3 --task transcribe --model gemma-4-31b-it
+  %(prog)s --files *.mp3 --task transcribe --model gemini-3.8-flash
 
   # Analyze images
   %(prog)s --files *.jpg --task analyze --prompt "Describe this image" \\
-    --model gemma-4-31b-it
+    --model gemini-3.8-flash
 
   # Process PDFs to JSON
   %(prog)s --files *.pdf --task extract --prompt "Extract data as JSON" \\
@@ -1065,15 +908,11 @@ Examples:
 
   # Generate images with Nano Banana Flash (fast)
   %(prog)s --task generate --prompt "A mountain landscape at sunset" \\
-    --model gemma-4-31b-it-image --aspect-ratio 16:9 --size 2K
+    --model gemini-3.1-flash-image --aspect-ratio 16:9 --size 2K
 
   # Generate images with Nano Banana Pro (4K text, reasoning)
   %(prog)s --task generate --prompt "Travel poster with text 'EXPLORE'" \\
-    --model gemma-4-31b-it-image-preview --aspect-ratio 3:4 --size 4K
-
-  # Generate images with Imagen 4 (production quality)
-  %(prog)s --task generate --prompt "Product photo of coffee mug" \\
-    --model imagen-4.0-ultra-generate-001 --aspect-ratio 1:1 --size 2K
+    --model gemini-3-pro-image --aspect-ratio 3:4 --size 4K
         """
     )
 
@@ -1093,9 +932,9 @@ Examples:
     parser.add_argument('--aspect-ratio',
                        choices=['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'],
                        help='Aspect ratio for image/video generation')
-    parser.add_argument('--num-images', type=int, default=1,
-                       help='Number of images to generate (1-4, default: 1)')
-    # 4K available for Nano Banana Pro (gemma-4-31b-it-image-preview)
+    parser.add_argument('--num-images', type=int, choices=range(1, 5), default=1,
+                       help='Number of images on explicit Imagen endpoints (default: 1)')
+    # 4K available for Nano Banana Pro (gemini-3-pro-image)
     # Note: Not all models support --size, only use when needed
     parser.add_argument('--size', choices=['1K', '2K', '4K'], default=None,
                        help='Image size - 1K/2K for Imagen 4, 1K/2K/4K for Nano Banana (optional)')
@@ -1123,6 +962,9 @@ Examples:
         else:
             parser.error("--task required when no input files provided")
 
+    if not args.dry_run:
+        find_api_key()  # Also load model overrides before selecting a default.
+
     # Auto-detect model if not specified
     if not args.model:
         args.model = get_default_model(args.task)
@@ -1131,7 +973,7 @@ Examples:
 
     # Validate model/task combination
     try:
-        validate_model_task_combination(args.model, args.task)
+        validate_model_task_combination(args.model, args.task, args.files or [])
     except ValueError as e:
         parser.error(str(e))
 
@@ -1141,6 +983,23 @@ Examples:
 
     if args.task in ['generate', 'generate-video'] and not args.prompt:
         parser.error("--prompt required for generation tasks")
+    if args.num_images != 1 and not args.model.removeprefix('models/').startswith('imagen-'):
+        parser.error("--num-images above 1 requires an explicit Imagen endpoint")
+    if args.output:
+        target = Path(args.output)
+        inputs = (args.files or []) + (args.reference_images or [])
+        if any(target.resolve() == Path(source).resolve() or
+               (target.exists() and Path(source).exists() and target.samefile(source)) for source in inputs):
+            parser.error("--output must be separate from input files")
+        if target.is_dir():
+            parser.error("--output must name a file")
+        suffix = target.suffix.lower()
+        if suffix in IMAGE_EXTENSIONS and args.task != 'generate':
+            parser.error("Image output requires --task generate")
+        if suffix in VIDEO_EXTENSIONS and args.task != 'generate-video':
+            parser.error("Video output requires --task generate-video")
+        if len(args.files or []) > 1 and suffix in IMAGE_EXTENSIONS | VIDEO_EXTENSIONS:
+            parser.error("Use a report file for multiple inputs")
 
     if args.task not in ['generate', 'generate-video'] and not args.prompt:
         # Set default prompts
@@ -1181,6 +1040,8 @@ Examples:
         print(f"Summary: {len(results)} processed, {success} success, {failed} failed")
         if args.output:
             print(f"Results saved to: {args.output}")
+        if failed:
+            sys.exit(1)
 
 
 if __name__ == '__main__':

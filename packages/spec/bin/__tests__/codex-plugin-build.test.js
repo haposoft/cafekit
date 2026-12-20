@@ -228,3 +228,32 @@ test('hook-smoke: every generated plugin launcher runs its hook to exit 0 withou
   for (const log of crashLogs) failures.push(`crash logged in ${log}: ${fs.readFileSync(path.join(sandbox, log), 'utf8').slice(0, 200)}`);
   assert.deepEqual(failures, []);
 });
+
+test('plugin-only agents resolve the shipped skill and shared reference files', () => {
+  const agentDir = path.join(tree, 'agents');
+  const read = (name) => fs.readFileSync(path.join(agentDir, name), 'utf8');
+  for (const name of fs.readdirSync(agentDir)) {
+    const toml = read(name);
+    assert.doesNotMatch(toml, /CLAUDE_PLUGIN_ROOT|\.agents\/skills\/|\.codex\/references\//, name);
+    for (const [, file] of toml.matchAll(/\{CAFEKIT_ROOT\}\/([\w./-]+\.md)\b/g)) {
+      assert.ok(fs.existsSync(path.join(tree, file)), name + ' references missing ' + file);
+    }
+  }
+  assert.equal(read('advisor.toml').split('{CAFEKIT_ROOT}/skills/adv/SKILL.md').length, 2);
+  assert.match(read('git_ops.toml'), /cf-git/);
+  assert.doesNotMatch(fs.readFileSync(path.join(tree, 'skills/scout/SKILL.md'), 'utf8'), /\bExplore\b/);
+});
+
+test('name-only discovery can enumerate plugin metadata without routing explicit-only skills', () => {
+  const names = JSON.parse(fs.readFileSync(path.join(tree, 'plugin/script-commands.json'), 'utf8'));
+  assert.ok(names.includes('generate-skill-catalog'));
+  const probe = spawnSync(process.execPath, [path.join(tree, 'scripts/generate-skill-catalog.cjs'), '--json'],
+    { cwd: work, encoding: 'utf8' });
+  assert.equal(probe.status, 0, probe.stderr);
+  const { skills, diagnostics } = JSON.parse(probe.stdout);
+  assert.ok(skills.some(s => s.name === 'cf-scout' && s.when_to_use));
+  for (const directory of ['vibe', 'toaa', 'adv']) {
+    assert.ok(!skills.some(s => s.directory === directory));
+    assert.ok(diagnostics.some(d => d.directory === directory && d.code === 'explicit_only'));
+  }
+});

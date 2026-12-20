@@ -39,7 +39,12 @@ const REQUIRED_PAYLOAD = [
   'src/claude/skills/pdf/SKILL.md',
   'src/claude/skills/pptx/SKILL.md',
   'src/claude/skills/xlsx/SKILL.md',
+  'src/claude/skills/xlsx/scripts/requirements.txt',
   'src/claude/skills/ai-multimodal/SKILL.md',
+  'src/claude/skills/ai-multimodal/scripts/model_config.py',
+  'src/claude/skills/chrome-devtools/scripts/lib/browser-session.js',
+  'src/claude/skills/web-testing/scripts/parse-junit.py',
+  'src/claude/skills/web-testing/scripts/parse-vitest.js',
 ];
 const FORBIDDEN_PAYLOAD = [
   /(^|\/)\.logs(\/|$)/,
@@ -87,12 +92,21 @@ const CORE_CONTRACT_SOURCES = [
   'skills/fix/references/review-cycle.md',
   'skills/fix/references/parallel-patterns.md',
   'skills/fix/references/workflow-specialized.md',
+  'skills/web-testing/scripts/parse-junit.py',
+  'skills/web-testing/scripts/parse-vitest.js',
+  'skills/chrome-devtools/scripts/lib/browser-session.js',
+  'skills/chrome-devtools/references/browser-sessions.md',
+  'skills/chrome-devtools/references/browser-inspection.md',
+  'skills/ui-ux-pro-max/references/design-guidelines.md',
 ];
 const DOCS_CONTRACT_SOURCES = [
   'skills/docs/SKILL.md',
   'skills/docs/references/init-workflow.md',
   'skills/docs/references/update-workflow.md',
   'skills/docs/references/standard-docs-workflow.md',
+  'skills/xlsx/scripts/requirements.txt',
+  'skills/xlsx/recalc.py',
+  'skills/ai-multimodal/scripts/model_config.py',
 ];
 
 function npmPack(args, cwd) {
@@ -149,17 +163,19 @@ function packageDirectory(name, from) {
 function packedRuntimeClosure(destination) {
   fs.mkdirSync(destination, { recursive: true });
   const rootManifest = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
-  const queue = Object.keys(rootManifest.dependencies || {});
+  // With pnpm each transitive dependency resolves from its importing package.
+  const queue = Object.keys(rootManifest.dependencies || {}).map(name => ({ name, from: PACKAGE_ROOT }));
   const visited = new Set();
   const tarballs = [];
   while (queue.length > 0) {
-    const name = queue.shift();
-    if (visited.has(name)) continue;
-    visited.add(name);
-    const resolved = packageDirectory(name, PACKAGE_ROOT);
+    const { name, from } = queue.shift();
+    const resolved = packageDirectory(name, from);
+    const identity = name + '@' + resolved.metadata.version;
+    if (visited.has(identity)) continue;
+    visited.add(identity);
     const packed = npmPack(['--ignore-scripts', '--pack-destination', destination, '--json'], resolved.directory);
     tarballs.push(path.join(destination, packed.filename));
-    queue.push(...Object.keys(resolved.metadata.dependencies || {}));
+    queue.push(...Object.keys(resolved.metadata.dependencies || {}).map(name => ({ name, from: resolved.directory })));
   }
   return tarballs.sort();
 }

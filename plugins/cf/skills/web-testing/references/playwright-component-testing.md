@@ -1,85 +1,46 @@
-# Playwright Component Testing
+# Playwright component testing
 
-## Status
+Use the built-in `mount` fixture from `@playwright/test` with an app-owned gallery.
+Playwright stopped publishing the experimental CT packages. For existing projects
+using them, keep Playwright at 1.62 until migration is complete. See the
+[official setup and migration guide](https://playwright.dev/docs/test-components).
 
-**Production-ready** as of 2024. No longer experimental.
-
-## Setup
+## Configure a component project
 
 ```bash
-npm init playwright@latest -- --ct
+node ./scripts/init-playwright.js --ct --dir /path/to/project
 ```
 
-## Configuration
+The initializer adds `playwright-ct.config.ts` without overwriting existing files.
+It configures the runner only. In the project, use a version of `@playwright/test`
+that provides `mount` and serve a gallery via `npm run dev`. Set `GALLERY_URL`
+if the gallery differs from `http://localhost:3000/playwright/gallery/index.html`.
 
-```typescript
-// playwright-ct.config.ts
-import { defineConfig, devices } from '@playwright/experimental-ct-react';
+## Connect your gallery
 
-export default defineConfig({
-  testDir: './src',
-  use: {
-    ctPort: 3100,
-  },
-  projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-  ],
-});
+- Build the page with the app's bundler, CSS and providers. Include a `#root` element.
+- Expose `window.mount({ story, props })` to render a named story. Reject unknown
+  story IDs or render failures. Reuse the root when props change.
+- Provide `window.unmount()` for teardown. Keep callbacks and framework objects
+  in the browser. Pass serializable props from tests.
+
+For example, register this story under `components/Counter/Default`.
+
+```tsx
+// src/components/Counter.story.tsx
+import { Counter } from './Counter';
+
+export const Default = () => <Counter initial={0} />;
 ```
 
-## Basic Test
+```ts
+// tests/components/counter.spec.ts
+import { test, expect } from '@playwright/test';
 
-```typescript
-import { test, expect } from '@playwright/experimental-ct-react';
-import { Button } from './Button';
-
-test('renders button with text', async ({ mount }) => {
-  const component = await mount(<Button>Click me</Button>);
-  await expect(component).toContainText('Click me');
-});
-
-test('handles click event', async ({ mount }) => {
-  let clicked = false;
-  const component = await mount(
-    <Button onClick={() => clicked = true}>Click</Button>
-  );
-  await component.click();
-  expect(clicked).toBe(true);
-});
-```
-
-## With Props and State
-
-```typescript
-test('counter increments', async ({ mount }) => {
-  const component = await mount(<Counter initial={0} />);
-  await expect(component.getByTestId('count')).toHaveText('0');
-  await component.getByRole('button', { name: 'Increment' }).click();
-  await expect(component.getByTestId('count')).toHaveText('1');
-});
-```
-
-## Visual Regression
-
-```typescript
-test('button styles', async ({ mount }) => {
-  const component = await mount(<Button variant="primary">Submit</Button>);
-  await expect(component).toHaveScreenshot('button-primary.png');
-});
-```
-
-## Mocking
-
-```typescript
-test('with mocked data', async ({ mount }) => {
-  const component = await mount(
-    <UserContext.Provider value={{ user: { name: 'Test' } }}>
-      <Profile />
-    </UserContext.Provider>
-  );
-  await expect(component).toContainText('Test');
+test('increments the counter', async ({ mount }) => {
+  const counter = await mount('components/Counter/Default');
+  await counter.getByRole('button', { name: 'Increment' }).click();
+  await expect(counter.getByTestId('count')).toHaveText('1');
 });
 ```
 

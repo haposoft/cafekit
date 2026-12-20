@@ -35,7 +35,7 @@ Choosing between pyramid, trophy, and honeycomb: `./references/testing-pyramid-s
 ### Core Testing
 - `./references/unit-integration-testing.md` - Vitest, browser mode, AAA
 - `./references/e2e-testing-playwright.md` - Fixtures, sharding, selectors
-- `./references/playwright-component-testing.md` - CT patterns (production-ready)
+- `./references/playwright-component-testing.md` - story gallery and the built-in mount fixture
 - `./references/component-testing.md` - React/Vue/Angular patterns
 
 ### Test Infrastructure
@@ -72,7 +72,9 @@ Choosing between pyramid, trophy, and honeycomb: `./references/testing-pyramid-s
 ```bash
 node ./scripts/init-playwright.js [--ct] [--dir <path>]
 ```
-Creates best-practice Playwright setup: config, fixtures, example tests.
+Creates a Playwright configuration, fixtures and example E2E tests. The optional
+`--ct` configuration requires a project-served story gallery. Follow the
+[component guide](./references/playwright-component-testing.md) to wire it up.
 
 ### Analyze Test Results
 ```bash
@@ -81,4 +83,10 @@ node ./scripts/analyze-test-results.js \
   --vitest coverage/vitest.json \
   --output markdown
 ```
-Parses Playwright/Vitest/JUnit results into unified summary.
+Use `--junit report.xml` for a JUnit XML file or `--junit -` (also `/dev/stdin`)
+for a pipe. Only JUnit needs Python 3 on PATH
+(`python3` on macOS/Linux, `python` on Windows), using the standard library.
+The pass rate excludes skipped and disabled tests. The default `--fail-threshold 100` requires
+every executed test to pass. An explicit percentage from 0 to 100 overrides it.
+Missing, malformed or empty reports and runs without executed tests always exit nonzero,
+even in a combined run.

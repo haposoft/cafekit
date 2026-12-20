@@ -17,22 +17,11 @@ Comprehensive guide for image analysis, object detection, and visual understandi
 
 - **Images**: PNG, JPEG, WEBP, HEIC, HEIF
 - **Documents**: PDF (up to 1,000 pages)
-- **Size Limits**:
-  - Inline: 20MB max total request
-  - File API: 2GB per file
-  - Max images: 3,600 per request
+- See [file limits](../SKILL.md#limits) and [image input limits](https://ai.google.dev/gemini-api/docs/image-understanding). Context may run out before the 3,600-image ceiling. The batch script sends one file per request.
 
 ## Model Selection
 
-### Gemini 2.5 Series
-- **gemma-4-31b-it**: Best quality, segmentation + detection
-- **gemma-4-31b-it**: Fast, efficient, all features
-- **gemma-4-31b-it-lite**: Lightweight, all features
-
-### Feature Requirements
-- **Segmentation**: Requires 2.5+ models
-- **Object Detection**: Requires 2.0+ models
-- **Multi-image**: All models (up to 3,600 images)
+The default Gemini 3.8 Flash accepts images and returns text. For image output use the dedicated [generation model](../SKILL.md#models).
 
 ## Basic Image Analysis
 
@@ -47,12 +36,13 @@ client = genai.Client(api_key=os.getenv('GEMINI_API_KEY'))
 # Local file
 with open('image.jpg', 'rb') as f:
     img_bytes = f.read()
+img_part = genai.types.Part.from_bytes(data=img_bytes, mime_type='image/jpeg')
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Describe this image in detail',
-        genai.types.Part.from_bytes(data=img_bytes, mime_type='image/jpeg')
+        img_part
     ]
 )
 print(response.text)
@@ -62,7 +52,7 @@ print(response.text)
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Classify this image. Provide category and confidence level.',
         img_part
@@ -74,7 +64,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'How many people are in this image and what are they doing?',
         img_part
@@ -88,7 +78,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Detect all objects in this image and provide bounding boxes',
         img_part
@@ -103,7 +93,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Create a segmentation mask for all people in this image',
         img_part
@@ -122,7 +112,7 @@ img1 = PIL.Image.open('photo1.jpg')
 img2 = PIL.Image.open('photo2.jpg')
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Compare these two images. What are the differences?',
         img1,
@@ -135,7 +125,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Extract all visible text from this image',
         img_part
@@ -145,7 +135,7 @@ response = client.models.generate_content(
 
 ## Input Methods
 
-### Inline Data (<20MB)
+### Inline Data (small files)
 
 ```python
 from google.genai import types
@@ -155,7 +145,7 @@ with open('image.jpg', 'rb') as f:
     img_bytes = f.read()
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Analyze this image',
         types.Part.from_bytes(data=img_bytes, mime_type='image/jpeg')
@@ -171,12 +161,12 @@ import PIL.Image
 img = PIL.Image.open('photo.jpg')
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['What is in this image?', img]
 )
 ```
 
-### File API (>20MB or Reuse)
+### File API (above the local 20 MiB threshold or Reuse)
 
 ```python
 # Upload once
@@ -184,12 +174,12 @@ myfile = client.files.upload(file='large-image.jpg')
 
 # Use multiple times
 response1 = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Describe this image', myfile]
 )
 
 response2 = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['What colors dominate this image?', myfile]
 )
 ```
@@ -198,11 +188,11 @@ response2 = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Analyze this image',
         types.Part.from_uri(
-            uri='https://example.com/image.jpg',
+            file_uri='https://example.com/image.jpg',
             mime_type='image/jpeg'
         )
     ]
@@ -211,25 +201,7 @@ response = client.models.generate_content(
 
 ## Token Calculation
 
-Images consume tokens based on size:
-
-**Small images** (≤384px both dimensions): 258 tokens
-
-**Large images**: Tiled into 768×768 chunks, 258 tokens each
-
-**Formula**:
-```
-crop_unit = floor(min(width, height) / 1.5)
-tiles = (width / crop_unit) × (height / crop_unit)
-total_tokens = tiles × 258
-```
-
-**Examples**:
-- 256×256: 258 tokens (small)
-- 512×512: 258 tokens (small)
-- 960×540: 6 tiles = 1,548 tokens
-- 1920×1080: 6 tiles = 1,548 tokens
-- 3840×2160 (4K): 24 tiles = 6,192 tokens
+Image token counts vary with model and [media resolution](https://ai.google.dev/gemini-api/docs/media-resolution). Use the SDK's count_tokens method for the actual request.
 
 ## Structured Output
 
@@ -250,7 +222,7 @@ class ImageAnalysis(BaseModel):
     scene_type: str
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Analyze this image', img_part],
     config=genai.types.GenerateContentConfig(
         response_mime_type='application/json',
@@ -272,7 +244,7 @@ images = [
 ]
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Analyze these images and find common themes'] + images
 )
 ```
@@ -284,7 +256,7 @@ before = PIL.Image.open('before.jpg')
 after = PIL.Image.open('after.jpg')
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Compare before and after. List all visible changes.',
         before,
@@ -300,7 +272,7 @@ reference = PIL.Image.open('target.jpg')
 candidates = [PIL.Image.open(f'option{i}.jpg') for i in range(5)]
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Find which candidate images contain objects similar to the reference',
         reference
@@ -333,7 +305,7 @@ response = client.models.generate_content(
 **Few-shot examples**:
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Example: For an image of a cat on a sofa, respond: "Object: cat, Location: sofa"',
         'Now analyze this image:',
@@ -344,8 +316,8 @@ response = client.models.generate_content(
 
 ### File Management
 
-1. Use File API for images >20MB
-2. Use File API for repeated queries (saves tokens)
+1. Use File API for images above the local 20 MiB threshold
+2. Use File API for repeated queries (avoids re-uploading)
 3. Files auto-delete after 48 hours
 4. Clean up manually:
    ```python
@@ -360,18 +332,13 @@ response = client.models.generate_content(
 - Batch multiple images when related
 - Use appropriate model (Flash vs Pro)
 
-**Token costs** (Gemini 2.5 Flash at $1/1M):
-- Small image (258 tokens): $0.000258
-- HD image (1,548 tokens): $0.001548
-- 4K image (6,192 tokens): $0.006192
-
 ## Common Use Cases
 
 ### 1. Product Analysis
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Analyze this product image:
         1. Identify the product
@@ -388,7 +355,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Extract all text and UI elements from this screenshot',
         img_part
@@ -400,7 +367,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Describe visible features in this medical image. Note: This is for informational purposes only.',
         img_part
@@ -412,7 +379,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Extract data from this chart and format as JSON',
         img_part
@@ -424,7 +391,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Analyze this scene:
         1. Location type
@@ -451,7 +418,7 @@ def analyze_image_with_retry(image_path, prompt, max_retries=3):
                 img_bytes = f.read()
 
             response = client.models.generate_content(
-                model='gemma-4-31b-it',
+                model='gemini-3.8-flash',
                 contents=[
                     prompt,
                     genai.types.Part.from_bytes(
@@ -476,7 +443,6 @@ def analyze_image_with_retry(image_path, prompt, max_retries=3):
 - Object detection requires 2.0+ models
 - Segmentation requires 2.5+ models
 - No video frame extraction (use video API)
-- Regional restrictions on child images (EEA, CH, UK)
 
 ---
 
@@ -485,8 +451,6 @@ def analyze_image_with_retry(image_path, prompt, max_retries=3):
 **Current**: Image Understanding
 
 **Related Capabilities**:
-- [Image Generation](./image-generation.md) - Create and edit images
 - [Video Analysis](./video-analysis.md) - Analyze video frames
-- [Video Generation](./video-generation.md) - Reference images for video generation
 
 **Back to**: [AI Multimodal Skill](../SKILL.md)

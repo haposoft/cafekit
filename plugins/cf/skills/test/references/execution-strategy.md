@@ -110,9 +110,14 @@ Validate every nested object against a closed shape:
 - `exit`: integer; nullable only for pre-execution `BLOCKED`.
 - `counts`: exact keys `{executed, passed, failed, skipped}` with nonnegative
   integers and `passed + failed + skipped === executed`.
-- `provenance`: exact keys `{base, head}`. Values are lowercase canonical Git
-  SHAs matching current runtime anchors; the whole field is nullable only for
-  pre-execution `BLOCKED` before repository identity is available.
+- `provenance`: exact keys `{base, head}`. Copy `Base` and `Head` from the
+  current `provenance.cjs` result. `base` is the Git commit ID (40 or 64 lowercase
+  hex digits) of the latest change outside the specs root, falling back to a
+  root commit for specs-only history. `head` is the SHA-256 digest of the
+  checkout (64 lowercase hex digits), including uncommitted tracked changes
+  and non-ignored untracked files, excluding the specs root and generated
+  runtime state. Never substitute Git HEAD. Only pre-execution `BLOCKED`
+  before repository identity is available permits a null `provenance`.
 - `proof_level`: exactly `source | installed | live`; never promote one level
   into another.
 - `expected`, `observed`, `raw_output`: nonempty redacted strings after any
@@ -149,8 +154,8 @@ and `skipped` each equal the element-wise sum of that field across every branch;
 any unattributed, multiply attributed, or unequal count is contradictory and
 returns `BLOCKED`.
 
-A pre-execution `BLOCKED` payload for a task with two Named probes, when the
-packet failed classification after the repository had a commit:
+Example pre-execution `BLOCKED` payload for a malformed plan with one regular
+task and two readable Named probes. The example anchors are illustrative.
 
 ```json
 {
@@ -170,11 +175,11 @@ packet failed classification after the repository had a commit:
   },
   "provenance": {
     "base": "4f2a9c0e7b1d3a5f6e8c9b0a1d2e3f4a5b6c7d8e",
-    "head": "9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d"
+    "head": "510cc005fc17b1f54432ad6e2470cd27efa6cb49e987aea5f96392791c3ae2d7"
   },
   "proof_level": "source",
   "expected": "both Named probes pass under `node --test test/login.test.js`",
-  "observed": "BLOCKED before execution: specs/user-auth/task-01-login.md is a symlink",
+  "observed": "BLOCKED before execution: specs/user-auth/plan.md lacks the process-first contract marker",
   "reachability": {
     "status": "BLOCKED",
     "evidence": [
@@ -214,7 +219,7 @@ packet failed classification after the repository had a commit:
   ],
   "raw_output": "not executed: the packet failed classification",
   "redactions": [],
-  "payload_sha256": "b62c65f70d9cba41c4ab92c7dfb5a7db371aff609095525cc10a8adf147631f7"
+  "payload_sha256": "1e3aef123ea15aae3b52570d5ddf503183a18a282806b9b30a84e59dc109475e"
 }
 ```
 

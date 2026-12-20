@@ -74,8 +74,8 @@ state solely for one or two short probes.
 
 ## Aggregation and Reading
 
-- Skip agents that do not respond; do not restart them; dedupe paths; note gaps under Unknowns
-- Stay under ~150K tokens; ~500 lines/chunk; max 3–5 small files or 1 large file chunked (`chunks = ceil(total_lines / 500)`); Read with offset/limit
+- Deduplicate paths and verify decisive claims. Recover missing evidence locally if safe, otherwise report the gap under Unknowns.
+- Budget reads against available context and tool output limits. Start with filenames and symbols, read relevant ranges, then expand only when a caller or dependency could change the answer.
 
 ## Scope Discipline
 

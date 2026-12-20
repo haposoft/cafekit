@@ -6,13 +6,13 @@ Load at gate 3, before the first dispatch. The orchestrator owns the brief, the 
 
 - A piece is parallel-safe when it needs no other piece's result, touches no file another piece touches, and does not have to land in the same change as another piece. Everything else runs in dependency order.
 - Every brief is self-contained: the piece's goal, the files it owns, the files it must not touch, its Done means, the verification command, the confirmed constraints, and the stop conditions from the main brief. Do not pass the whole conversation.
-- Code-writing pieces get their own worktree and branch, created with `git worktree add` from the run's integration branch (not from the default branch). Read-only pieces (scouting, research, audits) may share the integration worktree.
-- Subagents do not commit to the integration branch; the orchestrator integrates and commits through `cf:git commit`.
+- With commit authority, create each writer's worktree and branch with `git worktree add` from the run's integration branch. Without commit authority, serialize writers in the integration worktree. Read-only pieces may share a stable snapshot.
+- Subagents leave changes uncommitted. The orchestrator alone may commit verified changes through `cf:git commit` when the brief grants commit authority.
 
 ## Quota and model routing
 
 - Check remaining account usage before each wave when the runtime exposes it. Start with a small wave (two or three subagents), widen only while usage and machine load stay comfortable, and narrow before a limit, not after one.
-- Route mechanical or read-only pieces to cheaper models; keep architecture, tricky debugging and the final review on the strongest available model.
+- Use model selection only when the host supports it and the user permits it. Match effort to the difficulty of the decision, preserve the current model otherwise, and never claim a tier the runtime did not confirm. For a single piece avoid redundant parallel workers. Keep the final review independent.
 - A rate-limit or quota error pauses new dispatches; let running subagents finish, back off, then resume. It is not a reason to stop the run.
 
 ## Machine resources
@@ -24,10 +24,10 @@ Load at gate 3, before the first dispatch. The orchestrator owns the brief, the 
 
 ## Monitoring subagents
 
-- Check each running subagent at every orchestrator turn: running, waiting, errored, stopped, or finished.
+- Prefer completion notifications. Check progress when a dependency is ready, a command exceeds its expected budget, or a worker requests input. Avoid polling idle workers.
 - Waiting on a question the orchestrator can answer inside the brief: answer it. Errored or stalled: read its last output, diagnose, then resume with a correction or re-dispatch a narrowed brief. Two failed re-dispatches of the same piece go to the `cf:strategist` agent before any stop.
 - A finished report is a claim. Inspect the diff and rerun the piece's verification before integrating.
-- Merge piece branches into the integration branch one at a time and run the affected tests after each merge, then remove the piece's worktree.
+- Integrate one verified piece at a time. With commit authority, commit in the piece worktree and fast-forward the integration branch where possible. Reconcile divergent changes on the integration branch within the brief's authority. Test after each integration before removing a clean, fully integrated worktree. Without commit authority, test the accumulated changes in place after each writer. Preserve the integration worktree and report its path.
 
 ## GitHub issue lifecycle
 
@@ -51,4 +51,4 @@ Unrelated findings (bugs, vulnerabilities, gaps, hardening opportunities outside
 
 ## Verification before finishing
 
-Run, in the orchestrator, against the integrated branch: the project's type-check, lint, tests and build (whatever the project defines), each Done-means check, and a sweep confirming no process, worktree or cache the run started remains. Report any check that could not run as unverified.
+Run, in the orchestrator, against the integrated branch: the project's type-check, lint, tests and build (whatever the project defines), each Done-means check, and a sweep confirming no temporary process, worktree or cache remains. Keep the integration worktree for any open PR or undelivered changes. Report any check that could not run as unverified.

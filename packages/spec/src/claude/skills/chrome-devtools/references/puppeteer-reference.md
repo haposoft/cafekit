@@ -104,8 +104,8 @@ const browser = await puppeteer.launch({
 ### Connect to Running Browser
 
 ```javascript
-// Launch Chrome with debugging
-// google-chrome --remote-debugging-port=9222
+// Launch a separate test profile (Chrome 136+, POSIX shell)
+// google-chrome --user-data-dir="$(mktemp -d)" --remote-debugging-port=9222
 
 const browser = await puppeteer.connect({
   browserURL: 'http://localhost:9222',

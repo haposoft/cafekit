@@ -13,7 +13,7 @@ metadata:
 ---
 # agent-browser Skill
 
-Browser automation CLI designed for AI agents. Uses "snapshot + refs" paradigm for 93% less context than Playwright MCP.
+Browser automation CLI designed for AI agents. Use snapshot refs from the current page. Re-snapshot after navigation or DOM changes.
 
 ## Quick Start
 
@@ -62,7 +62,7 @@ agent-browser snapshot -i
 | Multi-tab handling | Need Sharp auto-compression |
 | Self-verifying build loops | Session with auth injection |
 
-**Token efficiency:** ~280 chars/snapshot vs 8K+ for Playwright MCP.
+Check installed syntax with `agent-browser --version` and `agent-browser <command> --help`.
 
 ## Command Reference
 
@@ -95,7 +95,7 @@ agent-browser hover @e1        # Hover over element
 agent-browser check @e3        # Check checkbox
 agent-browser uncheck @e3      # Uncheck checkbox
 agent-browser select @e4 "opt" # Select dropdown option
-agent-browser scroll @e1       # Scroll element into view
+agent-browser scrollintoview @e1       # Scroll element into view
 agent-browser scroll down 500  # Scroll page by pixels
 agent-browser drag @e1 @e2     # Drag from e1 to e2
 agent-browser upload @e5 file.pdf  # Upload file
@@ -124,43 +124,46 @@ agent-browser is checked @e3   # Check if checked
 ```bash
 agent-browser screenshot           # Capture viewport
 agent-browser screenshot --full    # Full page
-agent-browser screenshot -o ss.png # Save to file
-agent-browser pdf -o page.pdf      # Export PDF
-agent-browser record start         # Start video recording
-agent-browser record stop          # Stop and save video
-agent-browser record restart       # Restart recording
+agent-browser screenshot ss.png # Save to file
+agent-browser pdf page.pdf      # Export PDF
+agent-browser record start recording.webm         # Start video recording
+agent-browser record restart next.webm  # Save current video and start next
+agent-browser record stop               # Stop and save video
 ```
 
 ### Wait Conditions
 ```bash
 agent-browser wait @e1                    # Wait for element
 agent-browser wait --text "Success"       # Wait for text to appear
-agent-browser wait --url "/dashboard"     # Wait for URL pattern
-agent-browser wait --load                 # Wait for page load
-agent-browser wait --idle                 # Wait for network idle
-agent-browser wait --fn "() => window.ready"  # Wait for JS condition
+agent-browser wait --url "**/dashboard"     # Wait for URL pattern
+agent-browser wait --load load            # Wait for page load
+agent-browser wait --load networkidle                 # Wait for network idle
+agent-browser wait --fn "window.ready === true"  # Wait for JS condition
 ```
 
 ### Browser Configuration
 ```bash
-agent-browser viewport 1920 1080   # Set viewport size
-agent-browser device "iPhone 14"   # Emulate device
-agent-browser geolocation 40.7 -74.0  # Set geolocation
-agent-browser offline true         # Enable offline mode
-agent-browser headers '{"X-Custom":"val"}'  # Set headers
-agent-browser credentials user pass  # HTTP auth
-agent-browser color-scheme dark    # Set color scheme
+agent-browser set viewport 1920 1080   # Set viewport size
+agent-browser set device "iPhone 14"   # Emulate device
+agent-browser set geo 40.7 -74.0  # Set geolocation
+agent-browser set offline on         # Enable offline mode
+agent-browser set headers '{"X-Custom":"val"}'  # Set headers
+agent-browser set credentials test-user test-pass  # HTTP auth
+agent-browser set media dark    # Set color scheme
 ```
 
 ### Storage Management
+
+Use an isolated test session. Treat saved state as a secret and keep it outside
+the repo. Set `PRIVATE_DIR` to a private temporary directory first. Never print
+live credentials or cookies.
 ```bash
-agent-browser cookies              # List cookies
-agent-browser cookies set name=val # Set cookie
+agent-browser cookies set name val # Set cookie
 agent-browser cookies clear        # Clear cookies
 agent-browser storage local        # Get localStorage
 agent-browser storage session      # Get sessionStorage
-agent-browser state save auth.json # Save browser state
-agent-browser state load auth.json # Load browser state
+agent-browser state save "$PRIVATE_DIR/auth.json" # Save browser state
+agent-browser state load "$PRIVATE_DIR/auth.json" # Load browser state
 ```
 
 ### Network Control
@@ -173,23 +176,23 @@ agent-browser network requests                    # List intercepted requests
 
 ### Semantic Finding
 ```bash
-agent-browser find role button           # Find by ARIA role
-agent-browser find text "Submit"         # Find by text content
-agent-browser find label "Email"         # Find by label
-agent-browser find placeholder "Search"  # Find by placeholder
-agent-browser find testid "login-btn"    # Find by data-testid
-agent-browser find first "button"        # First matching element
-agent-browser find last "li"             # Last matching element
-agent-browser find nth 2 "li"            # Nth element (0-indexed)
+agent-browser find role button click --name "Save"
+agent-browser find text "Submit" click
+agent-browser find label "Email" fill "user@example.com"
+agent-browser find placeholder "Search" fill "item"
+agent-browser find testid "login-btn" click
+agent-browser find first "button" hover
+agent-browser find last "li" text
+agent-browser find nth 2 "li" text
 ```
 
 ### Advanced
 ```bash
-agent-browser tabs                 # List tabs
+agent-browser tab                  # List tabs
 agent-browser tab new              # New tab
-agent-browser tab 2                # Switch to tab
+agent-browser tab t2                # Switch to tab
 agent-browser tab close            # Close current tab
-agent-browser frame 0              # Switch to frame
+agent-browser frame @e3              # Switch to frame
 agent-browser dialog accept        # Accept dialog
 agent-browser dialog dismiss       # Dismiss dialog
 agent-browser eval "document.title"  # Execute JS
@@ -236,25 +239,26 @@ agent-browser snapshot -i
 agent-browser fill @e1 "user@example.com"
 agent-browser fill @e2 "password123"
 agent-browser click @e3  # Submit button
-agent-browser wait --url "/dashboard"
+agent-browser wait --url "**/dashboard"
 ```
 
 ### State Persistence (Auth)
 ```bash
-# Save authenticated state
+# Save test state privately
+PRIVATE_DIR="$(mktemp -d)"
 agent-browser open https://example.com/login
 # ... login steps ...
-agent-browser state save auth.json
+agent-browser state save "$PRIVATE_DIR/auth.json"
 
 # Reuse in future sessions
-agent-browser state load auth.json
+agent-browser state load "$PRIVATE_DIR/auth.json"
 agent-browser open https://example.com/dashboard
 ```
 
-### Video Recording (Debugging)
+### Video Recording (Debugging, requires ffmpeg)
 ```bash
 agent-browser open https://example.com
-agent-browser record start
+agent-browser record start recording.webm
 # ... perform actions ...
 agent-browser record stop  # Saves to recording.webm
 ```
@@ -296,5 +300,5 @@ See `references/browserbase-cloud-setup.md` for detailed setup.
 ## Resources
 
 - [GitHub Repository](https://github.com/vercel-labs/agent-browser)
-- [Official Documentation](https://github.com/vercel-labs/agent-browser#readme)
+- [Official CLI commands](https://agent-browser.dev/commands)
 - [Browserbase Docs](https://docs.browserbase.com/)

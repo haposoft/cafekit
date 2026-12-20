@@ -1,0 +1,2 @@
+# Read formulas and cached results before replacing a recalculated workbook.
+openpyxl>=3.1.5,<4

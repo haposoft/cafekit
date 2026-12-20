@@ -3,6 +3,7 @@
  * Supports persistent browser sessions via WebSocket endpoint file
  */
 import puppeteer from 'puppeteer';
+import { browserSession } from './browser-session.js';
 import debug from 'debug';
 import fs from 'fs';
 import path from 'path';
@@ -12,7 +13,7 @@ const log = debug('chrome-devtools:browser');
 
 // Session file stores WebSocket endpoint for browser reuse across processes
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SESSION_FILE = path.join(__dirname, '..', '.browser-session.json');
+const sessionCache = browserSession(path.join(__dirname, '..', '.browser-session.json'), log);
 const AUTH_SESSION_FILE = path.join(__dirname, '..', '.auth-session.json');
 
 let browserInstance = null;
@@ -103,66 +104,6 @@ export function resolveExecutablePath() {
   // 3. Bundled Chromium fallback
   log('No system Chrome found, using bundled Chromium');
   return undefined;
-}
-
-/**
- * Get default Chrome profile path based on OS
- * @returns {string} - Path to Chrome's default user data directory
- */
-function getDefaultChromeProfilePath() {
-  switch (process.platform) {
-    case 'darwin':
-      return `${process.env.HOME}/Library/Application Support/Google/Chrome`;
-    case 'win32':
-      return `${process.env.LOCALAPPDATA}/Google/Chrome/User Data`;
-    default: // Linux and others
-      return `${process.env.HOME}/.config/google-chrome`;
-  }
-}
-
-/**
- * Read session info from file
- */
-function readSession() {
-  try {
-    if (fs.existsSync(SESSION_FILE)) {
-      const data = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'));
-      // Check if session is not too old (max 1 hour)
-      if (Date.now() - data.timestamp < 3600000) {
-        return data;
-      }
-    }
-  } catch (e) {
-    log('Failed to read session:', e.message);
-  }
-  return null;
-}
-
-/**
- * Write session info to file
- */
-function writeSession(wsEndpoint) {
-  try {
-    fs.writeFileSync(SESSION_FILE, JSON.stringify({
-      wsEndpoint,
-      timestamp: Date.now()
-    }));
-  } catch (e) {
-    log('Failed to write session:', e.message);
-  }
-}
-
-/**
- * Clear session file
- */
-function clearSession() {
-  try {
-    if (fs.existsSync(SESSION_FILE)) {
-      fs.unlinkSync(SESSION_FILE);
-    }
-  } catch (e) {
-    log('Failed to clear session:', e.message);
-  }
 }
 
 /**
@@ -271,6 +212,20 @@ export async function applyAuthSession(page, url) {
  * Otherwise launches new browser and saves wsEndpoint for future connections
  */
 export async function getBrowser(options = {}) {
+  if (options.useDefaultProfile) {
+    throw new Error('Use a separate test profile. Chrome 136+ excludes the default profile from remote debugging.');
+  }
+  // Explicit targets must never be redirected to the cached browser.
+  if (options.wsEndpoint || options.browserUrl) {
+    log('Connecting to browser via provided endpoint');
+    pageInstance = null;
+    browserInstance = await puppeteer.connect({
+      browserWSEndpoint: options.wsEndpoint,
+      browserURL: options.browserUrl
+    });
+    return browserInstance;
+  }
+
   // If we already have a connected browser in this process, reuse it
   if (browserInstance && browserInstance.isConnected()) {
     log('Reusing existing browser instance from process');
@@ -278,7 +233,7 @@ export async function getBrowser(options = {}) {
   }
 
   // Try to connect to existing browser from session file
-  const session = readSession();
+  const session = options.profile || options.userDataDir ? null : sessionCache.read();
   if (session && session.wsEndpoint) {
     try {
       log('Attempting to connect to existing browser session');
@@ -289,26 +244,11 @@ export async function getBrowser(options = {}) {
       return browserInstance;
     } catch (e) {
       log('Failed to connect to existing browser:', e.message);
-      clearSession();
+      sessionCache.clear(session.wsEndpoint);
     }
   }
 
-  // Connect via provided wsEndpoint or browserUrl
-  if (options.wsEndpoint || options.browserUrl) {
-    log('Connecting to browser via provided endpoint');
-    browserInstance = await puppeteer.connect({
-      browserWSEndpoint: options.wsEndpoint,
-      browserURL: options.browserUrl
-    });
-    return browserInstance;
-  }
-
-  // Resolve Chrome profile path
-  let userDataDir = options.userDataDir || options.profile;
-  if (options.useDefaultProfile) {
-    userDataDir = getDefaultChromeProfilePath();
-    log(`Using default Chrome profile: ${userDataDir}`);
-  }
+  const userDataDir = options.userDataDir || options.profile;
 
   // Resolve Chrome executable — env var or OS auto-detect (fallback: bundled Chromium)
   const executablePath = resolveExecutablePath();
@@ -339,7 +279,7 @@ export async function getBrowser(options = {}) {
 
   // Save wsEndpoint for future connections
   const wsEndpoint = browserInstance.wsEndpoint();
-  writeSession(wsEndpoint);
+  sessionCache.write(wsEndpoint);
   log('Browser launched, session saved');
 
   return browserInstance;
@@ -369,11 +309,12 @@ export async function getPage(browser) {
  */
 export async function closeBrowser() {
   if (browserInstance) {
+    const wsEndpoint = browserInstance.wsEndpoint();
     await browserInstance.close();
     browserInstance = null;
     pageInstance = null;
-    clearSession();
-    log('Browser closed, session cleared');
+    sessionCache.clear(wsEndpoint);
+    log('Browser closed');
   }
 }
 

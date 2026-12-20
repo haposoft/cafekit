@@ -16,9 +16,9 @@ AGENTS.md directly.
 - Consult `.codex/rules/orchestrator.md` when delegating work or seeking specialist counsel.
 - Read `.codex/rules/manage-docs.md` when updating project documentation.
 - For skill selection, read `.codex/rules/skill-workflow-routing.md` and
-  `.codex/rules/skill-domain-routing.md`. When capability presence is uncertain,
+  `.codex/rules/skill-domain-routing.md`. If the initial list shows only names and paths, use the names for obvious matches. For ambiguous requests, missing descriptions, or uncertain capability presence,
   run `node .codex/scripts/generate-skill-catalog.cjs --skills`; its Codex-bound
-  root is `.agents/skills`. Explicit, obvious, and factual intents stay
+  root is `.agents/skills`. Match the relevant metadata, then read only the chosen `SKILL.md`. Never infer authorization from a match or auto-run explicit-only skills. Explicit, obvious, and factual intents stay
   direct; compose a short chain only for ambiguous, multi-step, multi-domain, or
   risk-elevated work.
 - Consult `.codex/rules/review-audit-self-decision.md` before applying audit

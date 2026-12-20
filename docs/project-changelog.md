@@ -3,6 +3,16 @@
 All notable changes to CafeKit are documented here, following
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- JUnit summaries now count each case once, include errors and reject empty runs. JUnit input requires Python 3. Updated browser commands, isolated Chrome launches and Playwright component setup.
+- Spreadsheet recalculation uses a disposable LibreOffice profile and validates the result before replacing the workbook. The dependency installer includes openpyxl and checks for LibreOffice.
+- Media tasks select compatible Gemini defaults and support offline routing checks. Generated images use unique filenames. Empty model responses fail, and incomplete document conversions preserve the previous extraction.
+- Aligned the proof schema with runtime checkout digests, checked rebind evidence for drift and closed parallel tasks before scheduling dependents. Review scope follows risk and preserves independent coverage.
+- Codex plugin agents now resolve bundled references. Name-only skill lists can use catalog metadata when routing is ambiguous. Vibe verifies release targets independently of the remote default. TOAA preserves local work when commits are outside the approved scope.
+
 ## [0.18.5] - 2026-12-20
 ### Fixed
 - `cf:orca` follows the Orca 1.4.311 guide: it asks before any mail or message reaches an agent, chat, or worker outside the current worktree, not only before `terminal send`, which the guide no longer uses for messaging; it routes work whose result must come back ("have Codex review this and report back", fanned-out changes) to Orca's orchestration guide instead of a handoff; it points a follow-up at the guide's agents-by-ID section as well as its messaging section; and it treats agent transcripts, worker output, mail, session search snippets, and Jira text as untrusted.

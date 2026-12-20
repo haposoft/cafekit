@@ -1,30 +1,40 @@
 ---
 name: pre-landing-checklists
-description: A static, mandatory set of rules to scan during Phase 2 (Code Quality) check before approving any code into the main branch.
+description: Check safety, structure and failure handling on the affected review surface.
 ---
 
-# Pre-landing Checklists
+# Pre-landing checklists
 
-Code Reviewers must rapidly scan against these strict checklists during **Stage 2 (Code Quality)**. Any violation of these checklists must block the merge.
+Use the risk and blast radius selected in `SKILL.md`. Check the applicable
+boundaries in the diff and its callers. Use the same severity and verdict rules
+for all findings. A checklist item prompts investigation. Production impact and
+the failure scenario determine severity.
 
-## 1. Safety & Security Boundaries
-- [ ] **No Hardcoded Secrets:** Check for embedded API keys, JWT secrets, passwords, or Stripe tokens. They must pull from `.env` or configuration.
-- [ ] **No Exposed PII Logs:** `console.log` or logging libraries must not output user passwords, credit card numbers, or full database dumps.
-- [ ] **No Magic Strings/Numbers:** Important integers or strings reused across the code must be extracted into Enums or Constants.
+## Safety and security
 
-## 2. Typing & Structural Integrity (TypeScript/Frontend)
-- [ ] **Zero `any` Tolerance:** The use of the `any` type in TypeScript is forbidden unless dealing with highly dynamic 3rd-party undocumented JSON. 
-- [ ] **Strict Component Separation:** UI framework imports (e.g., `react`, `lucide-react`, `tailwindcss`) must NOT be imported into core business logic files or database services.
-- [ ] **No Inline Styling Abuse:** Rely on the utility-first CSS framework (e.g. Tailwind) or external stylesheets instead of bloating components with `style={{ ... }}` objects.
+- Check for embedded secrets and credentials exposed through logs, telemetry
+  or exception messages. Check personal and payment data on those paths too.
+- Verify permissions, tenant boundaries and validation before side effects.
 
-## 3. Performance Trap Avoidance
-- [ ] **Missing Pagination:** Any database query or API fetch that requests lists (like "get users" or "get orders") must implement or support pagination/limits.
-- [ ] **N+1 Query Problems:** Loops that execute separate database queries inside each iteration are rejected immediately. 
+## Types and structure
 
-## 4. Code Hygiene & Error Handling
-- [ ] **No Swallowed Errors (Empty Catch):** A `catch(e)` block must not be empty or contain only a lazy `console.error`. It must properly handle the error, throw it upward, or report it to user/UI/Telemetry.
-- [ ] **No Development Leftovers:** Forbid any leftover `console.log("here")`, `.only` in tests, or commented-out blocks like `// TODO: remove later`. The code must be pristine.
-- [ ] **Testing Integrity:** If a core logic unit or a critical bug fix was introduced, there MUST be corresponding additions or modifications to the test suite verifying it.
+- Trace unchecked casts, `any` and external payloads to consumers that assume a
+  narrower type. Check whether shared constants or contracts have diverged.
+- Inspect new UI dependencies in core logic or database services. Check changed
+  styles against applicable design requirements.
 
-## How To Apply
-You do not need to print this checklist in your final report, but you **MUST** mentally check every box against the PR Diff. If a box fails, report it as a **Critical or Warning** issue in the Stage 2 results.
+## Performance
+
+- Check list queries and API requests for bounds or pagination at expected load.
+- Look for repeated queries inside loops and trace their cost to a real caller.
+
+## Errors and test integrity
+
+- Trace swallowed errors and logging-only handlers through recovery or reporting.
+- Check debug logs, focused tests and temporary code for user impact or lost
+  coverage. Treat secret exposure separately from a leftover debug log.
+- Read coverage for changed core logic and critical fixes. Identify missing
+  regression cases. Respect the test-run boundary in `SKILL.md`.
+
+Report supported findings in the shared review format. Apply the `Verdict`
+section of `SKILL.md` to decide whether the findings block closeout.

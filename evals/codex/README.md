@@ -38,6 +38,20 @@ sessions trước khi dọn home; sai role/model/effort/sandbox, timeout, lỗi 
 thiếu final/turn.completed là run_error. 0 lệnh tự nó không phải lỗi. Không chấm
 điểm trong runner này. Không tự chạy lại hoặc ghi đè lượt.
 
+## Đối chiếu model mới
+
+`node evals/codex/run.mjs --model gpt-6.3-astra` chỉ in cấu hình và danh sách ca.
+Để so sánh, thay model bằng `gpt-6.2-sol` hoặc bỏ cờ để giữ mốc lịch sử.
+`node --test evals/codex/model-selection.test.mjs` kiểm tra ngoại tuyến cách
+truyền model và phát hiện trường hợp phiên thực tế dùng sai model.
+
+Chỉ dùng `--run` sau khi đã xác định số lượt và chi phí. Mỗi ca cần
+`--only skill/case` và `--out` riêng. Chạy cùng ca, prompt, CLI, mức reasoning,
+quyền và phiên bản skill. Lưu riêng kết quả từng model. Runner kiểm model
+trên cả lượt đầu và lượt tiếp theo, kể cả session con. Nếu runtime thay model,
+lượt đó bị đánh dấu lỗi. Các bộ kiểm lịch sử vẫn dành cho mốc đã khoá.
+Phòng chỉ gắn skill được chọn nên chưa đo khả năng tự chọn giữa toàn bộ catalog.
+
 Nhật ký chỉ có trên máy này: `~/Desktop/cafekit-codex-eval/`, không đưa vào git.
 Có thể kiểm bản chép manifest bằng `--manifest /tmp/<copy>.json`; đường nhật ký
 vẫn lấy từ `logRoot`, không phụ thuộc nơi đặt bản chép. Probe không chứng minh

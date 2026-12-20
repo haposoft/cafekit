@@ -5,6 +5,16 @@ All notable changes to @haposoft/cafekit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- JUnit summaries now count each case once, include errors and reject empty runs. JUnit input requires Python 3. Updated browser commands, isolated Chrome launches and Playwright component setup.
+- Spreadsheet recalculation uses a disposable LibreOffice profile and validates the result before replacing the workbook. The dependency installer includes openpyxl and checks for LibreOffice.
+- Media tasks select compatible Gemini defaults and support offline routing checks. Generated images use unique filenames. Empty model responses fail, and incomplete document conversions preserve the previous extraction.
+- Aligned the proof schema with runtime checkout digests, checked rebind evidence for drift and closed parallel tasks before scheduling dependents. Review scope follows risk and preserves independent coverage.
+- Codex plugin agents now resolve bundled references. Name-only skill lists can use catalog metadata when routing is ambiguous. Vibe verifies release targets independently of the remote default. TOAA preserves local work when commits are outside the approved scope.
+
 ## [0.18.5] - 2026-12-20
 
 ### Fixed

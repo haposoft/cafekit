@@ -82,7 +82,7 @@ Symptom (where error appears)
       ↑ ROOT CAUSE (the original flaw that must be fixed)
 ```
 
-**Rule:** NEVER fix where the error appears. Trace back to the source.
+Trace the failure to its source. Fix the reporting location only when evidence shows the defect originates there.
 
 ## Exact Root-Cause Contract
 

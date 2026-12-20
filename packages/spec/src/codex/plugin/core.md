@@ -71,6 +71,6 @@ Read these files in `{CAFEKIT_ROOT}/rules/`:
 - A hook blocks, asks, or reports drift: `hook-protocols.md`
 - Applying audit feedback or cutting scope: `review-audit-self-decision.md`
 - Delegating to subagents, parallel waves, model escalation: `orchestrator.md`
-- Choosing a skill or a skill chain: `skill-workflow-routing.md` and `skill-domain-routing.md`
+- Choosing a skill or a skill chain: `skill-workflow-routing.md` and `skill-domain-routing.md`. When names alone are ambiguous, run the `generate-skill-catalog` command from the table with `--skills` and check relevant metadata before opening a skill. Never auto-run explicit-only skills. Pass the resolved `{CAFEKIT_ROOT}` path to isolated agents that need CafeKit files.
 - Updating project docs or the specs layout: `manage-docs.md`
 - Starting, reusing, or stopping long-running processes: `process-management.md`

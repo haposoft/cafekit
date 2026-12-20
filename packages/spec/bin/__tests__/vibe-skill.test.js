@@ -256,8 +256,13 @@ test('a reused packet that is uncommitted or on another branch is copied in and 
 test('worktree starts from origin/<target>, target follows the mode, and protected branches are never worked on', () => {
   const s2 = steps()[2];
   assert.match(s2, /from `origin\/<target>`/);
-  assert.match(s2, /beta: the GitHub default branch from `gh repo view --json defaultBranchRef`/);
-  assert.match(s2, /stable: the release branch `origin\/HEAD` points to/);
+  assert.match(s2, /declared integration branch for beta and the verified release branch for stable/);
+  assert.match(s2, /Resolve both upfront/);
+  assert.match(s2, /Never infer release authority from `origin\/HEAD`/);
+  const policy = fs.readFileSync(path.join(AGENTS_DIR, '../skills/vibe/references/pipeline-skill-integration.md'), 'utf8');
+  assert.match(policy, /if no integration branch is declared, use the GitHub default from `gh repo view --json defaultBranchRef`/);
+  assert.match(policy, /ask before creating a worktree, issue or PR/);
+  assert.match(policy, /same branch, say so and run one stage with the release confirmation/);
   assert.match(s2, /reuse it and record why/);
   assert.equal((s2.match(/reuse a clean/g) || []).length, 0);
   assert.match(s2, /Never work on `main`, `master`, `dev`, `beta`, or `develop`/);

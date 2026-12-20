@@ -1,7 +1,7 @@
 # Skill Domain Routing
 
 This rule is advisory model guidance, not an automatic prompt hook. Generate the
-current runtime catalog first when capability presence is uncertain, then read
+current runtime catalog first when capability presence is uncertain or names alone leave multiple plausible matches. A host may omit descriptions from the initial list. Exclude explicit-only diagnostics from automatic routing, then read
 the selected skill's `SKILL.md` before acting.
 
 Resolve a capability slot from catalog `description`, `when_to_use`, `category`,

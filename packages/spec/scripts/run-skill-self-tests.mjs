@@ -671,7 +671,7 @@ const ADAPTIVE_COVERAGE_CLAUSES = {
   workedFailureExample: "Example failure: the Command exits 1 with `expected 3 files, found 2` → record observed versus expected, add the missing writer, and rerun the same Command; never delete the assertion.",
   verifyCompare: "Verification compares observed output with the Oracle; a judgment such as \"looks right\" is not a verification.",
   failureProtocol: "On a failed Step or Verification Plan run: stop; do not widen scope, change the Command, or weaken a test; record observed versus expected; repair only the cited cause; after three failed rounds, stop and ask the user.",
-  reviewCapacity: "Reviewer count is fixed by the table, not lens count. Give each reviewer a distinct primary lens; when material lenses exceed reviewers, combine related named lenses on one reviewer and keep every material lens assigned.",
+  reviewCapacity: "Use the table as a target. Give each reviewer a distinct primary lens. If the\nruntime limits concurrency, run fresh reviews sequentially. If fewer independent\nreviewers are available, group related lenses and preserve every material lens\nand the full claim budget. Report actual coverage and limits. If no independent\nreviewer is available, keep the packet blocked and request a fresh review.\nThe author cannot stand in for a reviewer.",
 };
 
 const SPECS_BUNDLE_FILES = [
@@ -2016,7 +2016,9 @@ function testPlanNativeContractIssues(input) {
     "`expected`, `observed`, `raw_output`: nonempty redacted strings",
     "`redactions`: unique sorted labels drawn only from",
     "`payload_sha256`: lowercase SHA-256 of canonical stable JSON after removing only `payload_sha256`.",
-    "Values are lowercase canonical Git SHAs matching current runtime anchors",
+    "`base` is the Git commit ID (40 or 64 lowercase hex digits)",
+    "`head` is the SHA-256 digest of the checkout (64 lowercase hex digits)",
+    "Never substitute Git HEAD.",
     "`command`: exact task command string; nullable only for pre-execution `BLOCKED`.",
     "`exit`: integer; nullable only for pre-execution `BLOCKED`.",
     "`required` is exactly `true`",
@@ -2142,7 +2144,7 @@ async function runTestPlanNativeContractTests() {
     ["digest-not-recomputed", "strategy", "proof-schema", "only `payload_sha256`.", "the supplied `payload_sha256` too."],
     ["count-shape-weakened", "strategy", "proof-schema", "`passed + failed + skipped === executed`.", "`passed + failed + skipped <= executed`."],
     ["verdict-enum-expanded", "strategy", "proof-schema", "`verdict`: exactly `PASS | PASS_WITH_WARNINGS | FAIL | BLOCKED`.", "`verdict` may be any string."],
-    ["provenance-sha-weakened", "strategy", "proof-schema", "Values are lowercase canonical Git\n  SHAs matching current runtime anchors", "Values are arbitrary revision labels"],
+    ["provenance-sha-weakened", "strategy", "proof-schema", "`head` is the SHA-256 digest of the\n  checkout (64 lowercase hex digits)", "`head` is the latest Git commit"],
     ["proof-level-expanded", "strategy", "proof-schema", "`proof_level`: exactly `source | installed | live`; never promote one level\n  into another.", "`proof_level` may be any string."],
     ["empty-output-accepted", "strategy", "proof-schema", "`expected`, `observed`, `raw_output`: nonempty redacted strings after any\n  attempted execution.", "Output strings may be empty after execution."],
     ["redaction-enum-expanded", "strategy", "proof-schema", "`redactions`: unique sorted labels drawn only from `authorization`, `cookie`,\n  `set-cookie`, `credential`, `session-token`, `pii`; never include secret values.", "`redactions` may contain arbitrary labels and values."],
@@ -3331,11 +3333,14 @@ function validateSyncRepairContract(skill, protocols, rebind, develop) {
   if (!has(R, "or, when there is none at top level, the last `- Command:` under the sub-headings. That one Command is the one you run and write.")) issues.add("sync-rebind-verbatim");
   // The provenance command is the one Develop names, byte for byte (a model that could not find it hashed git diff by hand).
   const provenance = (develop.match(/`(node \.claude\/scripts\/provenance\.cjs [^`]+)`/) || [])[1];
-  if (!provenance || !R.includes(provenance) || !has(R, "Copy its `Base` and `Head` fields into each passing Receipt")
+  if (!provenance || !R.includes(provenance) || !has(R, "copy the printed `Base` and `Head` fields and that task's own fresh output into each passing Receipt")
     || !has(R, "never write a Receipt from output that a run in this call did not print")) issues.add("sync-provenance-command");
   if (!has(R, "`Not current proof: the rebind run of this Command exited <code>; the record below is historical.`") || !has(R, "keep the old Receipt")) issues.add("sync-non-authoritative");
   const run = R.indexOf("Run every selected Command verbatim"), prov = R.indexOf("After all Commands have run, run the provenance command once");
-  if (run < 0 || prov < run || !has(R, "Run the provenance command again. If Head moved, say so and do not claim the receipts current.")
+  const before = R.indexOf("Capture the runtime pair with the provenance command in step 4 before execution");
+  if (before < 0 || run < before || prov < run
+    || !has(R, "If Base or Head changed during execution, report `BLOCKED` and write no new passing proof.")
+    || !has(R, "Run the provenance command again. If Base or Head moved, report `BLOCKED` and do not claim the receipts current.")
     || !has(R, "Never type, compute, shorten, or `sed`-edit Base or Head")) issues.add("sync-provenance-after");
   if (!has(R, "Never archive, move, rename, or delete a packet, change the specs root, or edit `.claude/` (including `runtime.json`) or any hook so the gate goes quiet.")
     || /\b(?:may|can|allowed to)\s+(?:edit|change|update)[^.]*\.claude|\bedit\s+`?\.claude\/runtime\.json/i.test(`${S}\n${P}\n${R.replace(flat("or edit `.claude/` (including `runtime.json`) or any hook"), "")}`)) issues.add("sync-no-evasion");

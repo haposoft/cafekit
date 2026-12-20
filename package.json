@@ -30,6 +30,7 @@
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.19",
     "@types/node": "^22.13.1",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "yaml": "2.9.0"
   }
 }

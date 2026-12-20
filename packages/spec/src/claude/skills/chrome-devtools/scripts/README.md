@@ -6,28 +6,9 @@ CLI scripts for browser automation using Puppeteer.
 
 ## Installation
 
-## Skill Location
-
-Skills can exist in **project-scope** or **user-scope**. Priority: project-scope > user-scope.
-
-```bash
-# Detect skill location
-SKILL_DIR=""
-if [ -d "packages/spec/src/claude/skills/chrome-devtools/scripts" ]; then
-  SKILL_DIR="packages/spec/src/claude/skills/chrome-devtools/scripts"
-elif [ -d "$HOME/packages/spec/src/claude/skills/chrome-devtools/scripts" ]; then
-  SKILL_DIR="$HOME/packages/spec/src/claude/skills/chrome-devtools/scripts"
-fi
-cd "$SKILL_DIR"
-```
-
-### Quick Install
-
-```bash
-pwd  # Should show current working directory
-cd $SKILL_DIR/packages/spec/src/claude/skills/chrome-devtools/scripts
-./install.sh  # Auto-checks dependencies and installs
-```
+From this README's directory, run `./install.sh` or follow the manual steps below.
+Use a dedicated test profile and test account. See [browser sessions](../references/browser-sessions.md)
+for Chrome 136+ remote debugging and cleanup.
 
 ### Manual Installation
 
@@ -53,11 +34,9 @@ npm install
 ### inject-auth.js
 Inject authentication (cookies, tokens, storage) for testing protected routes.
 
-**Workflow for testing protected routes:**
-1. User manually logs into the site in their browser
-2. User extracts cookies/tokens from browser DevTools (Application tab)
-3. Run inject-auth.js to inject auth into puppeteer session
-4. Run other scripts which will use the authenticated session
+Only use disposable test data. Never extract personal browser credentials.
+Arguments can appear in process lists and shell history. For manual login,
+follow the [isolated sign-in guide](../references/browser-sessions.md).
 
 ```bash
 # Inject cookies
@@ -92,7 +71,7 @@ Options:
 - `--reload true` - Reload page after injection to apply auth
 - `--clear true` - Clear the saved auth session file
 
-**Session persistence:** Auth is saved to `.auth-session.json` (valid 24h) and automatically applied by subsequent script runs until `--clear true` is used or browser closes.
+**Session persistence:** Test auth is saved to `.auth-session.json` (valid 24h). Closing Chrome does not delete this file.
 
 ### navigate.js
 Navigate to a URL.
@@ -104,15 +83,13 @@ node navigate.js --url https://example.com [--wait-until networkidle2] [--timeou
 ### screenshot.js
 Take a screenshot with automatic compression.
 
-**Important**: Always save screenshots to `./docs/screenshots` directory.
+Save screenshots to a private test artifact directory.
 
 ```bash
 node screenshot.js --output screenshot.png [--url https://example.com] [--full-page true] [--selector .element] [--max-size 5] [--no-compress]
 ```
 
-**Automatic Compression**: Screenshots >5MB are automatically compressed using ImageMagick to ensure compatibility with Gemini API and Claude Code. Install ImageMagick for this feature:
-- macOS: `brew install imagemagick`
-- Linux: `sudo apt-get install imagemagick`
+**Automatic Compression**: Screenshots over 5 MB use Sharp.
 
 Options:
 - `--max-size N` - Custom size threshold in MB (default: 5)

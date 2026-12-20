@@ -7,7 +7,9 @@ Load this reference only for explicit parallel execution. The goal is bounded co
 1. Confirm Git and isolated worktree support; otherwise state why and fall back to the sequential loop.
 2. Respect `.claude/runtime.json` `develop.parallel: false` when present.
 3. Clamp `--parallel N` to 1..5; default to 3.
-4. Require a clean destination; record exact `base_sha` and stop on incompatible bases.
+4. Require a clean destination at entry. Before each wave record the exact
+   destination `base_sha` and stop on incompatible bases or unexpected changes.
+   Preserve the controller's own task edits between waves.
 5. Confirm consent for worker commits and controller cherry-picks before creating worktrees.
 
 Range facts belong only in controller handoff metadata, never the inline Receipt:
@@ -45,7 +47,8 @@ force-delete it without merge success or explicit discard authorization.
 Before integration, enumerate every commit with `git rev-list --reverse <base_sha>..<head_sha>`
 and the complete changed tree with `git diff --name-status <base_sha>..<head_sha>`.
 Reject an empty, discontinuous, partial, or base-incompatible range; duplicate/missing commits; and every path outside Ownership.
-Test/review the complete immutable range through `quality-gate.md`; unresolved High/Critical findings block that task.
+Test/review the complete immutable range through `quality-gate.md`. Only literal
+`PASS` from both allows integration.
 
 ## Integrate sequentially
 
@@ -66,7 +69,16 @@ against the fresh runtime Base/Head. Failure blocks the next wave; classify it a
 `baseline`, `environment`, `spec`, or `code`. Do not blind-retry: code/spec repair
 creates a new commit and repeats the full range/tree audit; other classes remain blockers.
 
-After the final wave, run feature integration and reachability proof. The controller
-then writes inline Receipts and Status one task at a time. Worker reports and range
-metadata are inputs, not completion authority; incomplete workers cannot be hidden
-by successful siblings.
+Close each wave on the integrated destination. Run each task's exact Verification
+Plan and review the integrated changes through `quality-gate.md`. Require literal
+`PASS` for proof and review. The controller writes inline Receipts and Status one task at a time,
+validating each Receipt before setting `Status: done`. Worker reports, ranges
+and sibling results cannot close a task.
+
+Before selecting the next wave, reread the packet and revalidate every dependency
+against the current Base/Head. Refresh stale proof through `quality-gate.md`
+before dispatch. A failed or incomplete wave blocks further dispatch.
+
+After the final wave, run feature integration and reachability proof. Apply the
+final-Head fixed point in `quality-gate.md` to every done Receipt, including
+earlier waves, before GATE-DONE.

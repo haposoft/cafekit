@@ -1,6 +1,6 @@
 # Audio Processing Reference
 
-Comprehensive guide for audio analysis and speech generation using Gemini API.
+Comprehensive guide for audio analysis and transcription using Gemini API.
 
 ## Audio Understanding
 
@@ -17,15 +17,9 @@ Comprehensive guide for audio analysis and speech generation using Gemini API.
 
 ### Specifications
 
-- **Maximum length**: 9 hours 30 minutes per request
-- **Multiple files**: Unlimited count, combined max 9 hours 30 minutes
-- **Token rate**: 32 tokens/second (1 minute = 1,920 tokens)
-- **Processing**: Auto-downsampled to 16 Kbps mono
-- **File size limits**:
-  - Inline: 20 MB max total request
-  - File API: 2 GB per file, 20 GB project quota
-  - Retention: 48 hours auto-delete
-- **Important:** if you are going to generate a transcript of the audio, and the audio length is longer than 15 minutes, the transcript often gets truncated due to output token limits in the Gemini API response. To get the full transcript, you need to split the audio into smaller chunks (max 15 minutes per chunk) and transcribe each segment for a complete transcript.
+- [Audio input](https://ai.google.dev/gemini-api/docs/audio) is limited to 9.5 hours per prompt. At 32 tokens per second the default model's 1,048,576-token input window fills sooner. Include the prompt and other inputs when sizing requests.
+- See [file limits and transcription guidance](../SKILL.md#limits). Split long recordings before transcription to avoid output truncation.
+- These examples use an audio-capable model for text output. [Speech generation](https://ai.google.dev/gemini-api/docs/speech-generation) requires a separate model and configuration.
 
 ## Transcription
 
@@ -42,7 +36,7 @@ myfile = client.files.upload(file='meeting.mp3')
 
 # Transcribe
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Generate a transcript of the speech.', myfile]
 )
 print(response.text)
@@ -52,7 +46,7 @@ print(response.text)
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Generate transcript with timestamps in MM:SS format.', myfile]
 )
 ```
@@ -61,7 +55,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Transcribe with speaker labels. Format: [Speaker 1], [Speaker 2], etc.', myfile]
 )
 ```
@@ -70,7 +64,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Transcribe only the segment from 02:30 to 05:15.', myfile]
 )
 ```
@@ -81,7 +75,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Summarize key points in 5 bullets with timestamps.', myfile]
 )
 ```
@@ -91,19 +85,19 @@ response = client.models.generate_content(
 ```python
 # Music analysis
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Identify the musical instruments and genre.', myfile]
 )
 
 # Environmental sounds
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Identify all sounds: voices, music, ambient noise.', myfile]
 )
 
 # Birdsong identification
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Identify bird species based on their calls.', myfile]
 )
 ```
@@ -112,14 +106,14 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['What is discussed from 10:30 to 15:45? Provide key points.', myfile]
 )
 ```
 
 ## Input Methods
 
-### File Upload (>20MB or Reuse)
+### File Upload (above the local 20 MiB threshold or Reuse)
 
 ```python
 # Upload once, use multiple times
@@ -127,18 +121,18 @@ myfile = client.files.upload(file='large-audio.mp3')
 
 # First query
 response1 = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Transcribe this', myfile]
 )
 
 # Second query (reuses same file)
 response2 = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Summarize this', myfile]
 )
 ```
 
-### Inline Data (<20MB)
+### Inline Data (small files)
 
 ```python
 from google.genai import types
@@ -147,7 +141,7 @@ with open('small-audio.mp3', 'rb') as f:
     audio_bytes = f.read()
 
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         'Describe this audio',
         types.Part.from_bytes(data=audio_bytes, mime_type='audio/mp3')
@@ -155,63 +149,12 @@ response = client.models.generate_content(
 )
 ```
 
-## Speech Generation (TTS)
-
-### Available Models
-
-| Model | Quality | Speed | Cost/1M tokens |
-|-------|---------|-------|----------------|
-| `gemma-4-31b-it-native-audio-preview-09-2025` | High | Fast | $10 |
-| `gemma-4-31b-it` TTS mode | Premium | Slower | $20 |
-
-### Basic TTS
-
-```python
-response = client.models.generate_content(
-    model='gemma-4-31b-it-native-audio-preview-09-2025',
-    contents='Generate audio: Welcome to today\'s episode.'
-)
-
-# Save audio
-with open('output.wav', 'wb') as f:
-    f.write(response.audio_data)
-```
-
-### Controllable Voice Style
-
-```python
-# Professional tone
-response = client.models.generate_content(
-    model='gemma-4-31b-it-native-audio-preview-09-2025',
-    contents='Generate audio in a professional, clear tone: Welcome to our quarterly earnings call.'
-)
-
-# Casual and friendly
-response = client.models.generate_content(
-    model='gemma-4-31b-it-native-audio-preview-09-2025',
-    contents='Generate audio in a friendly, conversational tone: Hey there! Let\'s dive into today\'s topic.'
-)
-
-# Narrative style
-response = client.models.generate_content(
-    model='gemma-4-31b-it-native-audio-preview-09-2025',
-    contents='Generate audio in a narrative, storytelling tone: Once upon a time, in a land far away...'
-)
-```
-
-### Voice Control Parameters
-
-- **Style**: Professional, casual, narrative, conversational
-- **Pace**: Slow, normal, fast
-- **Tone**: Friendly, serious, enthusiastic
-- **Accent**: Natural language control (e.g., "British accent", "Southern drawl")
-
 ## Best Practices
 
 ### File Management
 
-1. Use File API for files >20MB
-2. Use File API for repeated queries (saves tokens)
+1. Use File API for files above the local 20 MiB threshold
+2. Use File API for repeated queries (avoids re-uploading)
 3. Files auto-delete after 48 hours
 4. Clean up manually when done:
    ```python
@@ -238,17 +181,8 @@ response = client.models.generate_content(
 
 ### Cost Optimization
 
-**Token calculation**:
-- 1 minute audio = 1,920 tokens
-- 1 hour audio = 115,200 tokens
-- 9 hours 30 minutes = 1,094,400 tokens
-
-**Model selection**:
-- Use `GEMINI_MODEL` for transcription and analysis when set; otherwise use `gemma-4-31b-it`.
-
 **Reduce costs**:
 - Process only relevant segments using timestamps
-- Use lower-quality audio when possible
 - Batch multiple short files in one request
 - Cache context for repeated queries
 
@@ -263,7 +197,7 @@ def transcribe_with_retry(file_path, max_retries=3):
         try:
             myfile = client.files.upload(file=file_path)
             response = client.models.generate_content(
-                model='gemma-4-31b-it',
+                model='gemini-3.8-flash',
                 contents=['Transcribe with timestamps', myfile]
             )
             return response.text
@@ -281,7 +215,7 @@ def transcribe_with_retry(file_path, max_retries=3):
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Transcribe this meeting with:
         1. Speaker labels
@@ -297,7 +231,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Create podcast summary with:
         1. Main topics with timestamps
@@ -313,7 +247,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Analyze interview:
         1. Questions asked with timestamps
@@ -329,7 +263,7 @@ response = client.models.generate_content(
 
 ```python
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=[
         '''Verify audio content:
         1. Check for specific keywords or phrases
@@ -346,26 +280,13 @@ response = client.models.generate_content(
 ```python
 # Gemini auto-detects language
 response = client.models.generate_content(
-    model='gemma-4-31b-it',
+    model='gemini-3.8-flash',
     contents=['Transcribe this audio and translate to English if needed.', myfile]
 )
 ```
 
-## Token Costs
-
-**Audio Input** (32 tokens/second):
-- 1 minute = 1,920 tokens
-- 10 minutes = 19,200 tokens
-- 1 hour = 115,200 tokens
-- 9 hours 30 minutes = 1,094,400 tokens
-
-**Example costs** (Gemini 2.5 Flash at $1/1M):
-- 1 hour audio: 115,200 tokens = $0.12
-- Full day podcast (8 hours): 921,600 tokens = $0.92
-
 ## Limitations
 
-- Maximum 9 hours 30 minutes per request
 - Auto-downsampled to 16 Kbps mono (quality loss)
 - Files expire after 48 hours
 - No real-time streaming support
@@ -379,7 +300,6 @@ response = client.models.generate_content(
 
 **Related Capabilities**:
 - [Video Analysis](./video-analysis.md) - Extract audio from videos
-- [Video Generation](./video-generation.md) - Generate videos with native audio
 - [Image Understanding](./vision-understanding.md) - Analyze audio with visual context
 
 **Back to**: [AI Multimodal Skill](../SKILL.md)

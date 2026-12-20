@@ -189,9 +189,22 @@ CafeKit ships many skills, but the main release surface is:
 - `/cf:specs <feature-description>`: create or resume a structured spec workflow
 - `/cf:develop <feature-name>`: implement from approved spec artifacts
 - `/cf:debug <issue>`: run adaptive-depth, diagnostic-only root-cause analysis with elimination and prevention-aware handoff
-- `/cf:fix <issue>`: repair the diagnosed root cause with proportional depth; Quick/local stays direct, while Standard and Incident/deep bound the repair and use post-diagnosis research, brainstorm, or staged planning only when evidence leaves a real decision; every path consumes the `cf:debug` handoff and reports shared `PASS | PASS_WITH_WARNINGS | FAIL | BLOCKED` verdicts through verification, prevention, and side-effect gates
+- `/cf:fix <issue>`: repair the diagnosed root cause with proportional depth; Quick/local stays direct, while Standard and Incident/deep bound the repair and use post-diagnosis research, brainstorm, or staged planning only when evidence leaves a real decision; each repair validates a current diagnosis or establishes it inline before editing and reports shared `PASS | PASS_WITH_WARNINGS | FAIL | BLOCKED` verdicts through verification, prevention, and side-effect gates
 - `/cf:test [scope|--full]`: run verification and return a structured verdict
 - `/cf:code-review [scope|--pending]`: adversarial review focused on correctness, regressions, and security
+
+### Workflows you invoke by name
+
+| Claude Code | Codex CLI | When to use it |
+|---|---|---|
+| `/cf:adv` | `$cf-adv` | Clarify a decision and preview the outcome before implementation. |
+| `/cf:vibe` | `$cf-vibe` | Take an issue or request through the existing skills to a reviewed PR. Merging requires `--ship` or `--both` and a separate confirmation for the release branch. |
+| `/cf:toaa` | `$cf-toaa` | Confirm scope, success checks and permissions upfront for an autonomous run. Keep its brief and report in `plans/toaa/`. Existing Specs packets stay with Develop. |
+
+When Codex shows only skill names, use `/skills` to inspect descriptions or
+name a skill directly. The project install can also list routable skills with
+`node .codex/scripts/generate-skill-catalog.cjs --skills`. The three workflows
+above appear as explicit-only diagnostics.
 
 ### Adaptive Brainstorm controls
 
@@ -212,8 +225,8 @@ execution authority.
 
 ### Adaptive Research
 
-Use `/cf:research` when the result is a decision: Quick, Standard, or Deep
-research binds material claims to a URL or repository anchor, authority,
+Quick research gives a short decision with its source and limitations. Standard and Deep
+research bind material claims to a URL or repository anchor, authority,
 date/version, applicability, and `confirmed`, `inferred`, or `unresolved`
 state. Research returns evidence and tradeoffs; it does not implement the
 recommendation or guarantee correctness.

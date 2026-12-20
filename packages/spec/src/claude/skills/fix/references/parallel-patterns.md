@@ -105,9 +105,9 @@ or selects a fix early.
 
 ## Resource Constraints
 
-- **Max concurrent agents:** 3-5 (beyond this, coordination overhead exceeds benefit)
-- **Context limit per agent:** ~200K tokens — keep prompts focused
-- **Timeout:** If an agent hasn't returned in 3 minutes, skip it and proceed with available data
+- **Concurrency:** Bound parallel work by independent hypotheses, available agent slots, remaining budget and host limits. Use local reads when they settle the question faster.
+- **Context:** Pass the symptom, relevant paths and a falsifiable check. Preserve room for the evidence and its review.
+- **Timeout:** Check progress against the actual command budget. If a worker stalls, recover its missing evidence directly or report the gap. A timeout cannot confirm a cause.
 - **No file conflicts:** Parallel agents must NOT edit the same files. Read-only during investigation phases.
 
 ## Fallback: When Task Tools Are Unavailable

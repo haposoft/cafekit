@@ -1,6 +1,6 @@
 # Conditional Discovery with Explore Subagents
 
-Use native Explore agents only after the delegation gate in `SKILL.md` ("Delegate only when …") passes.
+Use native explorer agents only after the delegation gate in `SKILL.md` ("Delegate only when …") passes.
 Focused discovery stays in the main agent even when Explore is available.
 
 ## Delegation Preconditions
@@ -19,10 +19,10 @@ the main agent. Do not request extra authority for an ordinary focused scout.
 
 Use when the scope is broad; delegate only when the gate is open.
 
-1. **Structure map** (main agent, or one Explore agent once the gate is open): list the scope
+1. **Structure map** (main agent, or one explorer agent once the gate is open): list the scope
    root's immediate children and monorepo markers, estimate files per directory, and return a
    division plan of 1–10 sub-scopes (path or glob, estimated files, focus).
-2. **Parallel scout**: merge sub-scopes under 10 files and split those over 100; spawn Explore agents
+2. **Parallel scout**: merge sub-scopes under 10 files and split those over 100; spawn explorer agents
    on distinct sub-scopes, or scout them sequentially in the main agent when the gate is closed; then
    aggregate into the findings `SKILL.md` asks for.
 
@@ -75,8 +75,8 @@ state solely for one or two short probes.
 
 ## Aggregation and Reading
 
-- Skip agents that do not respond; do not restart them; dedupe paths; note gaps under Unknowns
-- Stay under ~150K tokens; ~500 lines/chunk; max 3–5 small files or 1 large file chunked (`chunks = ceil(total_lines / 500)`); Read with offset/limit
+- Deduplicate paths and verify decisive claims. Recover missing evidence locally if safe, otherwise report the gap under Unknowns.
+- Budget reads against available context and tool output limits. Start with filenames and symbols, read relevant ranges, then expand only when a caller or dependency could change the answer.
 
 ## Scope Discipline
 

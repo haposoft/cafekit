@@ -78,12 +78,13 @@ function copyTree(fromDir, toDir) {
 
 /** Script names the Markdown runs as `{cafekit:<name>}`. */
 export function scriptCommands(tree) {
-  const names = new Set();
+  // The session core also needs the catalog before a skill is selected.
+  const names = new Set(["generate-skill-catalog"]);
   const visit = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) visit(path);
-      else if (entry.name.endsWith(".md")) {
+      else if (entry.name.endsWith(".md") || entry.name.endsWith(".toml")) {
         for (const [, name] of readFileSync(path, "utf8").matchAll(/\{cafekit:([A-Za-z0-9-]+)\}/g)) names.add(name);
       }
     }
@@ -142,7 +143,7 @@ export function build(outDir) {
   // Codex loads no agents from a plugin; setup-agents copies these into the user's
   // agents directory and replaces only files whose marker hash still matches.
   for (const agent of inScopeAgents()) {
-    const body = convertCodexAgentContent(readFileSync(join(source, "claude/agents", `${agent}.md`), "utf8"), `${agent}.md`);
+    const body = toPluginPaths(convertCodexAgentContent(readFileSync(join(source, "claude/agents", `${agent}.md`), "utf8"), `${agent}.md`));
     const digest = createHash("sha256").update(body).digest("hex");
     writeFile(join(outDir, "agents", `${codexAgentName(agent)}.toml`), `# CafeKit agent: plugin=${PLUGIN_NAME} version=${pkg.version} sha256=${digest}\n${body}`);
   }

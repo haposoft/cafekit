@@ -43,8 +43,8 @@ Temporary instrumentation is allowed only when it is the minimal way to observe 
 
 <HARD-GATE-SCOUT-FIRST>
 Before hypotheses, inspect the actual codebase context.
-You must identify the project type, language, framework, runtime, and test runner; the affected files/modules and exact symptom location; direct callers, dependents, and data/config boundaries; related tests and reproduction commands; recent commits touching affected paths; and adjacent known-good implementation patterns.
-After scout, provide a 3-6 bullet codebase-context summary before evidence capture.
+You must identify the project type, language, framework, runtime, and test runner; the affected files/modules and exact symptom location; direct callers, dependents, and data/config boundaries; related tests and reproduction commands; recent commits touching affected paths when a regression is plausible; and adjacent known-good implementation patterns.
+Summarize the codebase context briefly. For a local defect, fold this into the evidence.
 Do not ask generic questions before this step unless the issue cannot be located from the prompt or repository.
 </HARD-GATE-SCOUT-FIRST>
 
@@ -62,7 +62,7 @@ If any answer contains 'probably', 'I think', 'something with', or 'maybe' — i
 
 ## Standards
 
-**Scout.** Invoke the `scout` skill (`cf-scout`) for the affected scope and fold its findings into the codebase-context summary the scout-first gate requires, including `git log --oneline -10 -- <affected-files>`. If `cf-scout` is not installed, use direct read-only reconnaissance (`rg`, file reads, test discovery, and `git log`) and say so.
+**Scout.** Reuse current findings for the same revision and symptom. Inspect a known failing path directly. Invoke the `scout` skill (`cf-scout`) for the affected scope when its boundaries are unclear. If unavailable, follow callers with `rg` and targeted reads. For regressions, check relevant path history with `git log -- <affected-files>`.
 
 **Evidence baseline.** Capture what can later prove whether the issue changed: the exact command, URL, user flow, or trigger; the exact error, stack trace, failing assertion, or visual symptom; expected vs actual behavior; relevant logs with timestamps; environment facts (runtime, dependency versions, OS, browser, CI runner, config); and whether it reproduces consistently or intermittently. For Incident/deep work, build an `Evidence Timeline` from timestamped facts across relevant sources. Normalize timezones, preserve request/trace/run IDs, and distinguish observed ordering from inferred causation. When no source carries timestamps, the timeline says so in one line and names the sources checked. For frontend issues, use `{CAFEKIT_ROOT}/references/debugger/frontend-verification.md`; for CI/log issues, `{CAFEKIT_ROOT}/references/debugger/log-ci-analysis.md`; for performance issues, `{CAFEKIT_ROOT}/references/debugger/performance-diagnostics.md`.
 
