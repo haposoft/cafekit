@@ -160,6 +160,47 @@ test('the body bounds terminal send to the current worktree and distrusts termin
   assert.match(BODY, /never echo/i);
 });
 
+test('the body sends a re-read of the messaging guide before any agent follow-up', () => {
+  // A follow-up sent from memory went to a chat agent's queue instead of its running turn;
+  // four corrections waited hours while the agent kept tuning the wrong way. The skill must
+  // make the agent re-read the guide's messaging section, tell chat from terminal, and
+  // confirm delivery, without repeating any command the guide owns.
+  assert.match(BODY, /## Before messaging another agent/);
+  assert.match(BODY, /section on messaging agents/i);
+  assert.match(BODY, /chat or a terminal/i);
+  assert.match(BODY, /queued/i);
+  assert.match(BODY, /not proof the agent read it/i);
+  assert.doesNotMatch(BODY, /agent send|--now|--interrupt/);
+});
+
+test('the body routes work that must report back to orchestration, not to a handoff', () => {
+  // Orca 1.4.311 sends "have Codex review this and report back" and fan-out work to its
+  // orchestration guide. Routing those as a handoff ends the turn with nothing coming back.
+  const sentences = BODY.split(/(?<=[.!?])\s+/);
+  const routing = sentences.find((sentence) => /orca skills get orchestration/.test(sentence));
+  assert.ok(routing, 'one sentence must route to the orchestration guide');
+  assert.match(routing, /come back/i);
+  assert.match(routing, /report/i);
+  assert.match(routing, /parallelize/i);
+  assert.ok(DESCRIPTION.includes('"nhắn agent khác trong Orca"'), 'description must quote the messaging phrase');
+});
+
+test('the authority check covers mail to agents, not only terminal send', () => {
+  // The guide forbids terminal send for messaging agents, so a check that named only
+  // terminal send would leave the real messaging path to another project unguarded.
+  const sentences = BODY.split(/(?<=[.!?])\s+/);
+  const authoritySentence = sentences.find((sentence) => sentence.includes('terminal send'));
+  assert.match(authoritySentence, /mail or message to an agent/i);
+  assert.match(authoritySentence, /chat/i);
+  assert.match(BODY, /section on agents by ID/i);
+});
+
+test('agent transcripts and Jira text are untrusted like terminal output', () => {
+  assert.match(BODY, /transcript/i);
+  assert.match(BODY, /worker output/i);
+  assert.match(BODY, /Jira/);
+});
+
 test('the body draws the Herdr boundary and forbids printing the tokens', () => {
   assert.match(BODY, /Herdr/);
   assert.match(BODY, /HERDR_ENV=1/);
