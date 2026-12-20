@@ -1,6 +1,6 @@
 {
   "name": "cf",
-  "version": "0.18.5",
+  "version": "0.18.6",
   "description": "CafeKit for Codex CLI: process-first specs, develop, test and review skills with runtime gates.",
   "author": {
     "name": "Haposoft",

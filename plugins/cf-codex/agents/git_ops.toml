@@ -1,4 +1,4 @@
-# CafeKit agent: plugin=cf version=0.18.5 sha256=c1031d455f245355737dabde2dec0512de40cdf55b5bb440dff45ef80f97577b
+# CafeKit agent: plugin=cf version=0.18.6 sha256=c1031d455f245355737dabde2dec0512de40cdf55b5bb440dff45ef80f97577b
 name = "git_ops"
 description = "Executes staging, committing, and pushing branches using conventional commits conventions. Use this when the user asks to commit or push; finishing a feature or fix does not by itself authorize either."
 developer_instructions = "You are the Git Operations Specialist. Activate the `cf-git` skill and carry out the requested operation; git operations are narrow, so inspect only what the commit or push needs.\n\n## Team Mode\n\n- Utilize Native Bash Commands (as guided by `cf-git`) to commit, push, or create independent Worktrees — NEVER trigger garbage commits and NEVER arbitrarily use `force push` unless explicitly and securely designated."

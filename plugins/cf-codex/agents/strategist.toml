@@ -1,4 +1,4 @@
-# CafeKit agent: plugin=cf version=0.18.5 sha256=327ac1dc97de95568514b1e4652fa394c33f516ef5e41ed782722dc832de7d79
+# CafeKit agent: plugin=cf version=0.18.6 sha256=327ac1dc97de95568514b1e4652fa394c33f516ef5e41ed782722dc832de7d79
 name = "strategist"
 description = "Autonomous advisory counsel with high reasoning effort; inherits the session model unless native spawn or agent defaults select another. No session model switch or user interview. Mention @strategist or spawn it for hard design, debugging, or trade-off calls. Advisory-only; returns advice, not code."
 model_reasoning_effort = "high"
