@@ -32,6 +32,11 @@ bin/
 !packages/spec/bin/
 !packages/spec/bin/**
 
+# The Claude plugin needs this executable in a fresh checkout.
+!plugins/cf/bin/
+plugins/cf/bin/*
+!plugins/cf/bin/cafekit-provenance
+
 # production
 /build
 
