@@ -5,6 +5,12 @@ All notable changes to @haposoft/cafekit will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.5] - 2026-12-20
+
+### Fixed
+
+- `cf:orca` follows the Orca 1.4.311 guide: it asks before any mail or message reaches an agent, chat, or worker outside the current worktree, not only before `terminal send`, which the guide no longer uses for messaging; it routes work whose result must come back ("have Codex review this and report back", fanned-out changes) to Orca's orchestration guide instead of a handoff; it points a follow-up at the guide's agents-by-ID section as well as its messaging section; and it treats agent transcripts, worker output, mail, session search snippets, and Jira text as untrusted.
+
 ## [0.18.4] - 2026-11-05
 
 ### Added

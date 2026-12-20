@@ -3,6 +3,10 @@
 All notable changes to CafeKit are documented here, following
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.18.5] - 2026-12-20
+### Fixed
+- `cf:orca` follows the Orca 1.4.311 guide: it asks before any mail or message reaches an agent, chat, or worker outside the current worktree, not only before `terminal send`, which the guide no longer uses for messaging; it routes work whose result must come back ("have Codex review this and report back", fanned-out changes) to Orca's orchestration guide instead of a handoff; it points a follow-up at the guide's agents-by-ID section as well as its messaging section; and it treats agent transcripts, worker output, mail, session search snippets, and Jira text as untrusted.
+
 ## [0.18.4] - 2026-11-05
 ### Added
 - `cf:toaa` ("The one above all") takes one request from A to Z as its own flow beside Specs: it locks the outcome, Done means and an Authority field once through the `cf:adv` interview, lists every prerequisite the run cannot obtain alone in one batch (secrets stay in the environment, never in the conversation) with the defaults it will use and the only five reasons it will stop, then runs autonomously from a fresh worktree with parallel `implementer` subagents, an isolated `code-auditor` review and a cleanup sweep, until each Done-means item is verified. It is invoked only by name, never touches `specs/`, task `Status:` or Receipts, and keeps its brief and report under `plans/toaa/`. The plugin build now ships it.
