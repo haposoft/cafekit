@@ -3,7 +3,7 @@
 All notable changes to CafeKit are documented here, following
 [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.18.6] - 2026-12-20
 
 ### Fixed
 
