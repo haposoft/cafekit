@@ -4,7 +4,7 @@ Use the CafeKit loop: **Understand -> Plan -> Execute -> Verify -> Sync**.
 
 ## 1. Understand
 
-- Read `./README.md` before feature planning or coding.
+- Read `./README.md`, when the project has one, before feature planning or coding.
 - Read the active spec/task file when one exists.
 - Use a CafeKit skill when its description matches the request; how to choose is in `skill-workflow-routing.md`.
 - Inspect only the code needed to understand the affected area.
