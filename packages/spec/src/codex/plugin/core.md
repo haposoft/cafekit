@@ -23,7 +23,7 @@ CAFEKIT-CODEX-CORE-LOADED — CafeKit plugin instructions for this Codex session
 
 Understand → Plan → Execute → Verify → Sync.
 
-- Read `./README.md` before feature planning or coding, and the active spec/task when one exists; inspect only the code needed. Use `$cf-scout` when structure is unclear.
+- Read `./README.md`, when the project has one, before feature planning or coding, and the active spec/task when one exists; inspect only the code needed. Use `$cf-scout` when structure is unclear.
 - Non-trivial features go through `$cf-specs`; implement only the active task scope; modify existing files directly instead of creating "enhanced" copies; never use placeholder wiring or fake adapters as completion proof.
 - Run the task's exact Verification Plan commands first, then repo-level checks. Build success alone is not proof. If verification fails, fix the root cause and rerun; after 3 failed attempts, escalate with evidence.
 - Diagnose before fixing bugs (`$cf-debug`, `$cf-fix`); do not patch symptoms.
