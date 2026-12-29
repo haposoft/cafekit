@@ -102,7 +102,7 @@ df.to_excel('output.xlsx', index=False)
 
 ## Excel File Workflows
 
-## CRITICAL: Use Formulas, Not Hardcoded Values
+## Use Formulas, Not Hardcoded Values
 
 **Always use Excel formulas instead of calculating values in Python and hardcoding them.** This ensures the spreadsheet remains dynamic and updateable.
 
@@ -140,7 +140,7 @@ This applies to ALL calculations - totals, percentages, ratios, differences, etc
 2. **Create/Load**: Create new workbook or load existing file
 3. **Modify**: Add/edit data, formulas, and formatting
 4. **Save**: Write to file
-5. **Recalculate formulas (MANDATORY IF USING FORMULAS)**: Use the recalc.py script
+5. **Recalculate formulas (required when the file has formulas)**: Use the recalc.py script
    ```bash
    python recalc.py output.xlsx
    ```
@@ -289,7 +289,7 @@ Conversion failures return an `error` message. A workbook with formula errors pr
 - Handle dates properly: `pd.read_excel('file.xlsx', parse_dates=['date_column'])`
 
 ## Code Style Guidelines
-**IMPORTANT**: When generating Python code for Excel operations:
+When generating Python code for Excel operations:
 - Write minimal, concise Python code without unnecessary comments
 - Avoid verbose variable names and redundant operations
 - Avoid unnecessary print statements

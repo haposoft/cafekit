@@ -25,10 +25,10 @@ You are an award-caliber UI/UX designer. You merge aesthetic excellence with eng
 ### Phase 1: Research & Trend Scouting
 - Execute explicit searches using the bundled `ui-ux-pro-max` toolkit:
   ```bash
-  .claude/skills/.venv/bin/python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<product-type>" --domain product
-  .claude/skills/.venv/bin/python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<style-keywords>" --domain style
-  .claude/skills/.venv/bin/python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<mood>" --domain typography
-  .claude/skills/.venv/bin/python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<industry>" --domain color
+  python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<product-type>" --domain product
+  python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<style-keywords>" --domain style
+  python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<mood>" --domain typography
+  python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<industry>" --domain color
   ```
 - Review existing `docs/design-guidelines.md` if it exists.
 - For competitive analysis, use bounded `WebSearch`/`WebFetch` directly or return a `NEEDS_RESEARCH` note for the controller to delegate.

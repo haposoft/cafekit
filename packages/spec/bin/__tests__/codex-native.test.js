@@ -217,7 +217,7 @@ function assertInstalledAgentFields(content, name) {
     ? READ_ONLY_ROLE_SUFFIX : '';
   const expectedBody = name === 'git_ops'
     ? body.slice(0, body.indexOf('When instantiated as a team member'))
-      + body.split('\n').find(line => line.includes('NEVER arbitrarily use `force push`')).replace(/^3\. /, '- ') + '\n'
+      + body.split('\n').find(line => line.includes('Do not force-push unless the user explicitly asked')).replace(/^3\. /, '- ') + '\n'
     : body;
   assert.equal(parseGeneratedTomlString(content, 'developer_instructions'), normalizeCodexBody(expectedBody).trim() + suffix);
 }

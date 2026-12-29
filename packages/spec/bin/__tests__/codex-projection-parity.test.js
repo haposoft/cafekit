@@ -71,7 +71,7 @@ for (const needle of ['send_message(type', 'shutdown_', 'task-state inspection']
 test('installed Codex agents retain force-push and planning-owner boundaries', () => {
   withInstalledSkills(temp => {
     const texts = new Map(installedInstructionText(temp));
-    assert.ok(texts.get('.codex/agents/git_ops.toml').includes('NEVER arbitrarily use `force push` unless explicitly and securely designated.'));
+    assert.ok(texts.get('.codex/agents/git_ops.toml').includes('Do not force-push unless the user explicitly asked for it in this request'));
     assert.ok(texts.get('.codex/agents/project_manager.toml').includes('You aggregate after GATE-REVIEW and during explicitly invoked execution. An incomplete packet returns to the planning owner; do not expand it yourself.'));
     assert.doesNotMatch(texts.get('.codex/agents/git_ops.toml'), /## Team Mode\s+3\. /);
   });
