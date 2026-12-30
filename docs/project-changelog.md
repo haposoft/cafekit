@@ -3,6 +3,22 @@
 All notable changes to CafeKit are documented here, following
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.18.7] - 2026-12-30
+
+### Changed
+
+- Output styles 1 to 4 use their section layout for explanations only, as level 0 already did, so short answers and status updates are no longer forced into it. All six styles state their rules without `MUST`/`NEVER` labels, and levels 3 and 5 no longer ask for brevity everywhere.
+- The `docx`, `pptx` and `xlsx` skills give their steps without emphasis labels, and no longer forbid reading long reference or inventory files in parts.
+
+### Fixed
+
+- The `git-ops` and `debugger` agents read the skill files they need directly. They were told to activate skills, but neither has the tool for it. `debugger` takes only the diagnostic steps from a skill, so it still does not edit code.
+- `git-ops` force-pushes only when you explicitly ask for it in that request.
+- `ui-ux-designer` runs its design search with the system `python3` instead of the optional skills venv, which many installs do not have.
+- The `pptx` skill points to the installed location of `unpack.py`, and `docx` and `pptx` no longer quote outdated file lengths.
+- The workflow rule and both plugins ask for `README.md` only when the project has one.
+- A clean checkout of this repository now includes the Claude plugin's `cafekit-provenance` launcher, which `.gitignore` had left out. Installs from `haposoft/cafekit-plugins` already had it.
+
 ## [0.18.6] - 2026-12-20
 
 ### Fixed
